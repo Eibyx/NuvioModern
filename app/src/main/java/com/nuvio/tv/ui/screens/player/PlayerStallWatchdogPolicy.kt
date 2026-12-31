@@ -10,6 +10,25 @@ internal object PlayerStallWatchdogPolicy {
 
     const val SKIP_PAST_BUFFERED_MS = 250L
 
+    /** With this much already downloaded, waiting for more is not what keeps the player stopped. */
+    const val AUDIO_CHECK_MIN_AHEAD_MS = 5_000L
+    const val AUDIO_CHECK_MIN_BUFFERS_IN = 25
+    /** Checks in a row, one per poll, before the audio is given up on. */
+    const val AUDIO_CHECKS_IN_A_ROW = 3
+
+    /**
+     * The decoder takes the audio and has never given any back. The player then waits for sound that will not come,
+     * with the video already downloaded; skipping ahead only repeats it further on.
+     */
+    fun isAudioNotDecoding(
+        bufferedPositionMs: Long,
+        playheadMs: Long,
+        audioBuffersIn: Int,
+        audioBuffersOut: Int
+    ): Boolean =
+        bufferedPositionMs - playheadMs.coerceAtLeast(0L) >= AUDIO_CHECK_MIN_AHEAD_MS &&
+            audioBuffersIn >= AUDIO_CHECK_MIN_BUFFERS_IN && audioBuffersOut == 0
+
     data class Input(
         val bufferedPositionMs: Long,
         val playheadMs: Long,

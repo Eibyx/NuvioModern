@@ -208,7 +208,7 @@ android {
         // In-app updater (GitHub Releases)
         // NuvioLiteKai updates only from its own releases: the ones whose tag starts with this.
         buildConfigField("String", "GITHUB_OWNER", "\"Eibyx\"")
-        buildConfigField("String", "GITHUB_REPO", "\"NuvioArcKai\"")
+        buildConfigField("String", "GITHUB_REPO", "\"NuvioModern\"")
         buildConfigField("String", "RELEASE_TAG_PREFIX", "\"lite-\"")
         manifestPlaceholders["appLabel"] = "@string/app_name"
         manifestPlaceholders["appBanner"] = "@mipmap/banner"

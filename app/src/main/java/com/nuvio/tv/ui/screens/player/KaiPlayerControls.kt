@@ -329,7 +329,7 @@ internal class KaiPlayerFocus(
     val play: FocusRequester,
     val bar: FocusRequester,
     val info: FocusRequester,
-    val more: FocusRequester,
+    val options: KaiBarFocus,
     /** Where Up goes from the bar: the skip button or the next episode, when they are there. */
     val aboveBar: FocusRequester?
 )
@@ -401,7 +401,7 @@ internal fun KaiPlayerControls(
                 exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { it / 6 },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 146.dp)
             ) {
-                KaiMoreTray(actions, colors, focus.more)
+                KaiMoreTray(actions, colors, focus.options.more)
             }
 
             Column(
@@ -491,9 +491,11 @@ private fun MainBar(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        actions.episodes?.let { Item(Icons.Outlined.VideoLibrary, tr("Episodios", "Episodes"), it) }
-        Item(Icons.Rounded.Subtitles, tr("Subtítulos", "Subtitles"), actions.subtitles)
-        actions.audio?.let { Item(Icons.AutoMirrored.Rounded.VolumeUp, "Audio", it) }
+        actions.episodes?.let { Item(Icons.Outlined.VideoLibrary, tr("Episodios", "Episodes"), it, Modifier.focusRequester(focus.options.episodes)) }
+        Item(Icons.Rounded.Subtitles, tr("Subtítulos", "Subtitles"), actions.subtitles, Modifier.focusRequester(focus.options.subtitles))
+        actions.audio?.let {
+            Item(Icons.AutoMirrored.Rounded.VolumeUp, "Audio", it, Modifier.focusRequester(focus.options.audio))
+        }
         KaiPlayButton(
             isPlaying = isPlaying,
             onClick = actions.playPause,
@@ -503,7 +505,7 @@ private fun MainBar(
         )
         actions.next?.let { Item(Icons.Rounded.SkipNext, tr("Siguiente", "Next"), it) }
         Item(Icons.Outlined.Info, "Info", actions.info, Modifier.focusRequester(focus.info))
-        Item(Icons.Rounded.MoreHoriz, tr("Más", "More"), actions.toggleMore, Modifier.focusRequester(focus.more), lit = moreOpen)
+        Item(Icons.Rounded.MoreHoriz, tr("Más", "More"), actions.toggleMore, Modifier.focusRequester(focus.options.more), lit = moreOpen)
     }
 }
 

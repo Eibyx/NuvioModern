@@ -1,0 +1,26 @@
+TrueHD / MLP with two channels or one: take the layout from the stream itself.
+
+FFmpeg 7.0 sets it only when the caller already gave the decoder the same number of channels. The app
+does not, so every packet of a stereo TrueHD track ended in "Invalid data" and the video never started.
+Later FFmpeg versions dropped the same two conditions.
+
+--- a/libavcodec/mlpdec.c
++++ b/libavcodec/mlpdec.c
+@@ -452,15 +452,13 @@
+         }
+         m->substream[1].mask = mh.channel_layout_thd_stream1;
+         if (mh.channels_thd_stream1 == 2 &&
+-            mh.channels_thd_stream2 == 2 &&
+-            m->avctx->ch_layout.nb_channels == 2)
++            mh.channels_thd_stream2 == 2)
+             m->substream[0].mask = AV_CH_LAYOUT_STEREO;
+         if ((substr = (mh.num_substreams > 1)))
+             m->substream[0].mask = AV_CH_LAYOUT_STEREO;
+         if (mh.num_substreams == 1 &&
+             mh.channels_thd_stream1 == 1 &&
+-            mh.channels_thd_stream2 == 1 &&
+-            m->avctx->ch_layout.nb_channels == 1)
++            mh.channels_thd_stream2 == 1)
+             m->substream[0].mask = AV_CH_LAYOUT_MONO;
+         if (mh.num_substreams > 2)
+             if (mh.channel_layout_thd_stream2)

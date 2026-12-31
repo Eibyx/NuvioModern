@@ -8,6 +8,12 @@ The app uses the patched prebuilt AAR in `app/libs/lib-decoder-ffmpeg-release.aa
 
 This is the default. No local FFmpeg source tree is required.
 
+Its `armeabi-v7a` library is FFmpeg 7.0.2 with `patches/truehd-stereo.patch`, built with NDK 29.0.14206865, Android
+API 21, the options of `src/main/jni/build_ffmpeg.sh` plus `--enable-encoder=ac3`, and these decoders: vorbis opus flac
+alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd. `--disable-armv5te` (from
+NuvioMedia/NuvioTV #5124) leaves out an assembly routine that crashes on damaged TrueHD. The other ABIs are not patched: releases only
+ship `armeabi-v7a`. Apply the patch to any FFmpeg 7.0 source tree used to rebuild them.
+
 ## Local development mode
 
 Use the source module `:ffmpeg-decoder-downmix` only when you need to rebuild or modify the patched decoder.

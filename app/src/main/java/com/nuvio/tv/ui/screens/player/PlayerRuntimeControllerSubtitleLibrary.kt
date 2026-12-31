@@ -475,4 +475,7 @@ internal fun PlayerRuntimeController.noteKaiFirstPicture() {
     kaiStartupStartedAtMs = 0L
     val elapsed = android.os.SystemClock.elapsedRealtime() - started
     KaiPlaybackDiagnostics.record("startup", "first picture after %.1f s".format(java.util.Locale.ROOT, elapsed / 1000.0))
+    _exoPlayer?.audioFormat?.let { audio ->
+        KaiPlaybackDiagnostics.record("audio", "${audio.sampleMimeType?.removePrefix("audio/")}, ${audio.channelCount} ch")
+    }
 }

@@ -160,6 +160,10 @@ internal fun PlayerRuntimeController.kaiEngineSwitchReason(reason: String): Stri
             "Tu TV no puede decodificar este video; se abre con mpv",
             "Your TV cannot decode this video; it opens with mpv"
         )
+        format == "audio" -> com.nuvio.tv.core.util.tr(
+            "ExoPlayer no puede leer el audio de este video; se abre con mpv",
+            "ExoPlayer cannot read the audio of this video; it opens with mpv"
+        )
         format == "vc1-decoder-failure" -> context.getString(R.string.kai_engine_reason_format_vc1)
         format != null -> context.getString(R.string.kai_engine_reason_format_other, format)
         reason == "user-error-dialog-switch-to-mpv" -> context.getString(R.string.kai_engine_reason_error_dialog)

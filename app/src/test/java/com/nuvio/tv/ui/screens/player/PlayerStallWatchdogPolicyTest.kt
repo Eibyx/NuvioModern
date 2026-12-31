@@ -2,6 +2,8 @@ package com.nuvio.tv.ui.screens.player
 
 import androidx.media3.common.C
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerStallWatchdogPolicyTest {
@@ -50,6 +52,26 @@ class PlayerStallWatchdogPolicyTest {
             decision,
         )
     }
+
+    @Test
+    fun `audio that goes in and never comes out is not a stuck download`() {
+        assertTrue(audioNotDecoding(ahead = 37_000L, buffersIn = 130, buffersOut = 0))
+        // It plays, or it has only just begun.
+        assertFalse(audioNotDecoding(ahead = 37_000L, buffersIn = 130, buffersOut = 1))
+        assertFalse(audioNotDecoding(ahead = 37_000L, buffersIn = 24, buffersOut = 0))
+        // Little downloaded: the wait is for the network.
+        assertFalse(audioNotDecoding(ahead = 4_999L, buffersIn = 130, buffersOut = 0))
+        // A video without audio, or with the sound turned off.
+        assertFalse(audioNotDecoding(ahead = 37_000L, buffersIn = 0, buffersOut = 0))
+    }
+
+    private fun audioNotDecoding(ahead: Long, buffersIn: Int, buffersOut: Int) =
+        PlayerStallWatchdogPolicy.isAudioNotDecoding(
+            bufferedPositionMs = 1_000L + ahead,
+            playheadMs = 1_000L,
+            audioBuffersIn = buffersIn,
+            audioBuffersOut = buffersOut
+        )
 
     @Test
     fun `clamps seek target to duration minus one and skips invalid durations or non-ahead buffers`() {

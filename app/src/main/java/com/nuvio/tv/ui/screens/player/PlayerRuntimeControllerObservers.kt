@@ -853,6 +853,7 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
     stallWatchdogJob = scope.launch {
         var lastBufferedPosition = player.bufferedPosition
         var lastAdvanceAtMs = System.currentTimeMillis()
+        var checksWithoutAudio = 0
 
         while (isActive) {
             delay(PlayerRuntimeController.STALL_WATCHDOG_POLL_INTERVAL_MS)
@@ -864,6 +865,21 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
 
             val nowMs = System.currentTimeMillis()
             val bufferedNow = livePlayer.bufferedPosition
+            // Kai: audio that cannot be decoded is not a stuck download, so it must not skip ahead.
+            val audioNotDecoding = livePlayer.audioDecoderCounters?.let { counters ->
+                counters.ensureUpdated()
+                PlayerStallWatchdogPolicy.isAudioNotDecoding(
+                    bufferedPositionMs = bufferedNow,
+                    playheadMs = livePlayer.currentPosition,
+                    audioBuffersIn = counters.queuedInputBufferCount,
+                    audioBuffersOut = counters.renderedOutputBufferCount
+                )
+            } ?: false
+            checksWithoutAudio = if (audioNotDecoding && !isInBackground) checksWithoutAudio + 1 else 0
+            if (checksWithoutAudio >= PlayerStallWatchdogPolicy.AUDIO_CHECKS_IN_A_ROW) {
+                recoverFromUndecodableAudio(livePlayer.currentPosition.coerceAtLeast(0L))
+                return@launch
+            }
             if (bufferedNow > lastBufferedPosition) {
                 // Real progress — reset the stall timer.
                 lastBufferedPosition = bufferedNow

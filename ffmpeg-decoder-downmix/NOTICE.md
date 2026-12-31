@@ -20,6 +20,9 @@ Provenance summary:
   - https://github.com/xbmc/xbmc/blob/9746df6d7de2503047417099e2dcd8ec5276db40/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp
   - https://github.com/xbmc/xbmc/blob/9746df6d7de2503047417099e2dcd8ec5276db40/xbmc/cores/AudioEngine/Utils/AELimiter.cpp
 
+The bundled native library contains FFmpeg 7.0.2 (https://ffmpeg.org, LGPL-2.1-or-later). Its `armeabi-v7a` build
+is modified by `patches/truehd-stereo.patch`; the source is https://ffmpeg.org/releases/ffmpeg-7.0.2.tar.xz.
+
 This project is distributed under GPL-3.0. The modified decoder module is
 distributed with this project under GPL-3.0-only, while preserving the
 original AndroidX Media3 Apache-2.0 notices for the upstream base code.

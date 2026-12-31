@@ -108,7 +108,7 @@ Cada versión trae un archivo `SHA256SUMS.txt` para comprobar que el APK está c
 Necesitas JDK 17 o superior y el SDK de Android. Copia `local.example.properties` como `local.properties` y pon tus propias claves: el repositorio no incluye ninguna.
 
 ```bash
-./gradlew :app:assembleLiteRelease -PkaiEdition=2 -PkaiVersionName=3.1.8 -PkaiVersionCode=18
+./gradlew :app:assembleLiteRelease -PkaiEdition=2 -PkaiVersionName=3.1.9 -PkaiVersionCode=19
 ```
 
 Las versiones publicadas salen de [este flujo de GitHub Actions](.github/workflows/kai-release-armv7.yml), que pasa las pruebas, compila, firma y revisa el APK.

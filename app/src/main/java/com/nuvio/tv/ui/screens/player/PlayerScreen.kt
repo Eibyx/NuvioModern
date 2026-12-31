@@ -211,6 +211,8 @@ fun PlayerScreen(
     val skipIntroFocusRequester = remember { FocusRequester() }
     val streamInfoFocusRequester = remember { FocusRequester() }
     val moreFocusRequester = remember { FocusRequester() }
+    val barFocus = remember { KaiBarFocus(more = moreFocusRequester) }
+    var returnToBarButton by remember { mutableStateOf<KaiBarButton?>(null) }
     val postPlayRecommendationFocusRequester = remember { FocusRequester() }
     val postPlayRecommendationPlayerWindowFocusRequester = remember { FocusRequester() }
     var skipButtonActuallyVisible by remember { mutableStateOf(false) }
@@ -549,6 +551,10 @@ fun PlayerScreen(
         shouldConfirmNextEpisodeOnEnd,
         postPlayRecommendationState.isVisible,
     ) {
+        // Kai: closing a menu leaves the user on the button that opened it; bars that show up again start at play.
+        uiState.openedFromBarButton().let { opened ->
+            if (opened != null) returnToBarButton = opened else if (!uiState.showControls) returnToBarButton = null
+        }
         if (shouldConfirmNextEpisodeOnEnd || postPlayRecommendationState.isVisible) return@LaunchedEffect
         if (uiState.error != null) return@LaunchedEffect
         if (uiState.showPartyPanel) return@LaunchedEffect
@@ -560,6 +566,10 @@ fun PlayerScreen(
         ) {
             // Wait for AnimatedVisibility animation to complete before focusing play/pause button
             kotlinx.coroutines.delay(250)
+            val back = returnToBarButton?.let(barFocus::of)
+            returnToBarButton = null
+            // The button may be gone, like Audio in a video that has only just been changed.
+            if (back != null && runCatching { back.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             try {
                 playPauseFocusRequester.requestFocus()
             } catch (e: Exception) {
@@ -1613,7 +1623,7 @@ fun PlayerScreen(
                 playPauseFocusRequester = playPauseFocusRequester,
                 progressBarFocusRequester = progressBarFocusRequester,
                 streamInfoFocusRequester = streamInfoFocusRequester,
-                moreFocusRequester = moreFocusRequester,
+                barFocus = barFocus,
                 reportCodeVisible = reportCodeVisible,
                 progressBarUpFocusRequester = when {
                     skipButtonActuallyVisible -> skipIntroFocusRequester
@@ -2690,7 +2700,7 @@ private fun PlayerControlsOverlay(
     playPauseFocusRequester: FocusRequester,
     progressBarFocusRequester: FocusRequester,
     streamInfoFocusRequester: FocusRequester,
-    moreFocusRequester: FocusRequester,
+    barFocus: KaiBarFocus,
     progressBarUpFocusRequester: FocusRequester? = null,
     onPlayPause: () -> Unit,
     onPlayNextEpisode: () -> Unit,
@@ -2849,7 +2859,7 @@ private fun PlayerControlsOverlay(
             play = playPauseFocusRequester,
             bar = progressBarFocusRequester,
             info = streamInfoFocusRequester,
-            more = moreFocusRequester,
+            options = barFocus,
             aboveBar = progressBarUpFocusRequester
         ),
         onSeekPreview = { delta -> viewModel.onEvent(PlayerEvent.OnPreviewSeekBy(delta)) },

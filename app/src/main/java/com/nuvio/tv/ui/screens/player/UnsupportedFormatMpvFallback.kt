@@ -131,5 +131,15 @@ internal fun PlayerRuntimeController.switchToMpvForUnsupportedFormat(reason: Str
     return true
 }
 
+/**
+ * The audio of this stream does not come out of ExoPlayer's decoder: MPV, with its own, plays it from the same place.
+ * Where MPV already had its turn, the usual audio steps follow, down to the video without sound.
+ */
+internal fun PlayerRuntimeController.recoverFromUndecodableAudio(positionMs: Long) {
+    Log.w(PlayerRuntimeController.TAG, "AUDIO_NOT_DECODING: ${_exoPlayer?.audioFormat?.sampleMimeType} at ${positionMs}ms")
+    if (!clearKeysNeedExoPlayer && isExoPlayerActiveForFormatFallback && switchToMpvForUnsupportedFormat("audio")) return
+    tryNextAudioFallbackStep(positionMs)
+}
+
 internal val PlayerRuntimeController.isExoPlayerActiveForFormatFallback: Boolean
     get() = currentInternalPlayerEngine == InternalPlayerEngine.EXOPLAYER
