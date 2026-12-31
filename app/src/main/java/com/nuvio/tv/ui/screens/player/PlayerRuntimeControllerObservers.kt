@@ -831,6 +831,19 @@ internal fun PlayerRuntimeController.retryCurrentStreamWithVc1TrackSelectionBypa
     scheduleDeferredPlayerReinitialize(fromPositionMs = fromPositionMs)
 }
 
+internal fun PlayerRuntimeController.retryCurrentStreamAfterFullBufferStall(fromPositionMs: Long, durationMs: Long) {
+    if (fromPositionMs > 0L) {
+        pendingResumeProgress = currentWatchProgress(
+            parentContentId = contentId.orEmpty(),
+            parentContentType = contentType.orEmpty(),
+            position = fromPositionMs,
+            duration = durationMs,
+            lastWatched = System.currentTimeMillis()
+        )
+    }
+    scheduleDeferredPlayerReinitialize(fromPositionMs = fromPositionMs, startPaused = userPausedManually)
+}
+
 internal fun PlayerRuntimeController.cancelFirstFrameWatchdog() {
     firstFrameWatchdogJob?.cancel()
     firstFrameWatchdogJob = null
@@ -844,8 +857,11 @@ internal fun PlayerRuntimeController.cancelStallWatchdog() {
 /** Tiny skip past the buffered edge to force Media3 to cancel the in-flight Range request. */
 private val STALL_WATCHDOG_SKIP_PAST_BUFFERED_MS = PlayerStallWatchdogPolicy.SKIP_PAST_BUFFERED_MS
 
-/** Re-seeks past the buffered edge when bufferedPosition stops advancing during buffering. */
-internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
+/**
+ * Re-seeks past the buffered edge when bufferedPosition stops advancing during buffering, or
+ * rebuilds the player in place when the buffer is full and playback still does not start.
+ */
+internal fun PlayerRuntimeController.maybeScheduleStallWatchdog(isInitialLoad: Boolean = false) {
     if (stallWatchdogJob?.isActive == true) return
     val player = _exoPlayer ?: return
     if (player.playbackState != Player.STATE_BUFFERING) return
@@ -896,6 +912,10 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
                         durationMs = livePlayer.duration,
                         stalledForMs = stalledForMs,
                         isInBackground = isInBackground,
+                        isLoading = livePlayer.isLoading,
+                        isInitialLoad = isInitialLoad,
+                        lastRebuildPositionMs = stallRebuildPositionMs
+                            .takeIf { stallRebuildStreamUrl == currentStreamUrl },
                     )
                 )
             ) {
@@ -941,6 +961,26 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
                             "seeking past buffered edge to ${decision.targetMs} to break stuck request"
                     )
                     livePlayer.seekTo(decision.targetMs)
+                    return@launch
+                }
+                is PlayerStallWatchdogPolicy.Decision.RebuildPlayer -> {
+                    Log.w(
+                        PlayerRuntimeController.TAG,
+                        "STALL_WATCHDOG: buffer full at $bufferedNow but still STATE_BUFFERING after ${stalledForMs}ms " +
+                            "(playhead=${decision.positionMs}); rebuilding the player"
+                    )
+                    KaiPlaybackDiagnostics.record("stall", "video stuck with its buffer full; player rebuilt at the same second")
+                    stallRebuildStreamUrl = currentStreamUrl
+                    stallRebuildPositionMs = decision.positionMs
+                    retryCurrentStreamAfterFullBufferStall(decision.positionMs, livePlayer.duration)
+                    return@launch
+                }
+                PlayerStallWatchdogPolicy.Decision.SkipAlreadyRebuilt -> {
+                    Log.w(
+                        PlayerRuntimeController.TAG,
+                        "STALL_WATCHDOG: buffer full at $bufferedNow but still STATE_BUFFERING after ${stalledForMs}ms; " +
+                            "already rebuilt here, leaving the player alone"
+                    )
                     return@launch
                 }
             }
@@ -1035,7 +1075,8 @@ internal fun PlayerRuntimeController.handleVc1PlaybackFailure(errorMessage: Stri
 
 internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
     fromPositionMs: Long,
-    clearResumeProgress: Boolean = false
+    clearResumeProgress: Boolean = false,
+    startPaused: Boolean = false
 ) {
     cancelFirstFrameWatchdog()
     cancelStallWatchdog()
@@ -1053,7 +1094,7 @@ internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
         yield()
         runCatching {
             releasePlayer(flushPlaybackState = true, keepTorrentStream = true)
-            reinitializeCurrentStream()
+            reinitializeCurrentStream(startPaused = startPaused)
         }.onFailure { e ->
             _uiState.update {
                 it.copy(
@@ -1138,11 +1179,12 @@ internal fun PlayerRuntimeController.observeDeviceLocalReleaseDecoderOnBackgroun
 }
 
 /**
- * Kai: an addon or folder subtitle attached to ExoPlayer needs a reload at the current position,
- * which freezes the picture. Automatic picks never do that while the video plays: they wait for
- * the next pause. MPV adds subtitles in place, so it is always seamless. Explicit user picks are untouched.
+ * Kai: a subtitle that needs a reload at the current position freezes the picture. Automatic picks
+ * never do that while the video plays: they wait for the next pause. MPV adds subtitles in place, and
+ * so does ExoPlayer when the app or libass draws them ([needsReload] false). Explicit user picks are untouched.
  */
-internal fun addonSubtitleAttachIsSeamless(usingMpv: Boolean, playing: Boolean): Boolean = usingMpv || !playing
+internal fun addonSubtitleAttachIsSeamless(usingMpv: Boolean, playing: Boolean, needsReload: Boolean): Boolean =
+    usingMpv || !playing || !needsReload
 
 internal fun PlayerRuntimeController.autoSelectAddonSubtitleDeferringReload(subtitle: Subtitle) {
     val usingMpv = currentInternalPlayerEngine == InternalPlayerEngine.MVP_PLAYER
@@ -1151,7 +1193,8 @@ internal fun PlayerRuntimeController.autoSelectAddonSubtitleDeferringReload(subt
         // A rebuffer after the picture started counts as playing, so a reload never freezes it.
         player?.isPlaying == true || (hasRenderedFirstFrame && _uiState.value.isBuffering && !userPausedManually)
     }
-    if (addonSubtitleAttachIsSeamless(usingMpv, playing)) {
+    val needsReload = !canAttachAddonSubtitleViaSidecar(subtitle) && !canAttachAddonSubtitleViaLibass(subtitle)
+    if (addonSubtitleAttachIsSeamless(usingMpv, playing, needsReload)) {
         deferredAutoAddonSubtitle = null
         autoSubtitleSelected = true
         selectAddonSubtitle(subtitle)

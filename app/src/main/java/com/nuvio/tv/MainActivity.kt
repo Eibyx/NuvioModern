@@ -245,9 +245,8 @@ data class SplashBackground(
 val LocalSplashBackground = compositionLocalOf { SplashBackground() }
 
 private const val SIDEBAR_AUTO_COLLAPSE_DELAY_MS = 3_000L
+private const val FIRST_SCREEN_WAIT_MS = 3_000L
 private const val SIDEBAR_FOCUS_RECOVERY_ATTEMPTS = 15
-
-private const val MAX_SUPPORTED_FONT_SCALE = 1.15f
 
 data class DrawerItem(
     val route: String,
@@ -399,6 +398,11 @@ open class MainActivity : ComponentActivity() {
         externalPlaybackTracker.activityLauncher = externalPlayerLauncher
 
         PluginRuntimeHooks.onActivityCreate(this)
+
+        // Off the main thread: building it reads the add-ons and the settings.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            (application as? NuvioApplication)?.homeCatalogPrefetcher?.get()?.startIfNeeded()
+        }
 
         // Once per TV, when the app has settled: the first styled subtitle would wait for it.
         window?.decorView?.postDelayed({
@@ -652,10 +656,10 @@ open class MainActivity : ComponentActivity() {
                     defaultBringIntoViewSpec
                 }
                 val systemDensity = LocalDensity.current
-                val clampedFontScaleDensity = remember(systemDensity) {
+                val clampedFontScaleDensity = remember(systemDensity, KaiAppearance.textSize) {
                     Density(
                         density = systemDensity.density,
-                        fontScale = systemDensity.fontScale.coerceAtMost(MAX_SUPPORTED_FONT_SCALE)
+                        fontScale = KaiAppearance.textScale(systemDensity.fontScale, KaiAppearance.textSize)
                     )
                 }
                 val highlighterEnabled = BuildConfig.IS_DEBUG_BUILD && mainUiPrefs.composeHighlighterEnabled
@@ -1337,6 +1341,16 @@ open class MainActivity : ComponentActivity() {
                              */
                             RewatchPromptOverlay(repository = rewatchConsentRepository)
                             com.nuvio.tv.ui.kai.ArtworkPickerHost()
+                            com.nuvio.tv.ui.screens.detail.ReleaseNoticeHost(
+                                // Never over a video, nor while its source is being chosen.
+                                allowed = currentRoute != null &&
+                                    !currentRoute.startsWith("player/") &&
+                                    !currentRoute.startsWith("stream/") &&
+                                    autoNextOverlay == null,
+                                onOpen = { id, type ->
+                                    navController.navigate(Screen.Detail.createRoute(itemId = id, itemType = type))
+                                }
+                            )
                             AmbientModeHost(
                                 controller = ambientIdleController,
                                 allowed = currentRoute?.startsWith("player/") != true &&
@@ -1415,19 +1429,35 @@ open class MainActivity : ComponentActivity() {
         com.nuvio.tv.ui.kai.KaiAppearance.refreshTime()
         ambientIdleController.dismiss()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = true
-        memberAccessRepository.refreshIfStale()
-        lifecycleScope.launch {
-            deviceSessionRegistration.requestForegroundRegistration()
-            startupSyncService.requestForegroundSync()
+        val firstResume = isFirstResumeAfterCreate
+        isFirstResumeAfterCreate = false
+        if (firstResume) {
+            // The account can wait for the first screen; asking for both at once made both slower.
+            val asked = java.util.concurrent.atomic.AtomicBoolean(false)
+            val askOnce = { if (asked.compareAndSet(false, true)) requestForegroundAccountSync() }
+            fullyDrawnReporter.addOnReportDrawnListener { askOnce() }
+            lifecycleScope.launch {
+                delay(FIRST_SCREEN_WAIT_MS)
+                askOnce()
+            }
+        } else {
+            requestForegroundAccountSync()
         }
         lifecycleScope.launch {
-            val refreshIntent = if (isFirstResumeAfterCreate) {
-                isFirstResumeAfterCreate = false
+            val refreshIntent = if (firstResume) {
                 TrackingRefreshIntent.INVALIDATED
             } else {
                 TrackingRefreshIntent.AUTOMATIC
             }
             trackingProgressRefreshCoordinator.refreshConnected(refreshIntent)
+        }
+    }
+
+    private fun requestForegroundAccountSync() {
+        memberAccessRepository.refreshIfStale()
+        lifecycleScope.launch {
+            deviceSessionRegistration.requestForegroundRegistration()
+            startupSyncService.requestForegroundSync()
         }
     }
 

@@ -16,6 +16,7 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.Interceptor
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -425,6 +426,11 @@ private fun PlayerRuntimeController.executeSubtitleDownload(
     languageHint: String? = null,
     customHeaders: Map<String, String>? = null
 ): String {
+    // Kai: a subtitle of the user's folders is already a file on the TV.
+    librarySubtitleFile(url)?.let { file ->
+        return SubtitleDownloadBody.decode(file.readBytes().toResponseBody(), languageHint, episode = playingSubtitleEpisode())
+            .ifBlank { error(context.getString(com.nuvio.tv.R.string.subtitle_download_empty_content)) }
+    }
     val explicitHeaders = customHeaders
         ?: streamSubtitles.firstOrNull { it.url == url }?.headers
         ?: _uiState.value.addonSubtitles.firstOrNull { it.url == url }?.headers

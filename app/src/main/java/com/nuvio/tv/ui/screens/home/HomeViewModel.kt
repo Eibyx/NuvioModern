@@ -112,7 +112,6 @@ class HomeViewModel @Inject constructor(
         private const val MAX_RECENT_PROGRESS_ITEMS = 300
         private const val MAX_NEXT_UP_LOOKUPS = 24
         private const val MAX_NEXT_UP_CONCURRENCY = 4
-        private const val MAX_CATALOG_LOAD_CONCURRENCY = 4  // match eagerCatalogLoadCount so no eager row waits
 
         /** How long a home catalog is left alone before a return to Home re-requests it. */
         private const val HOME_CATALOG_REFRESH_TTL_MS = 15L * 60L * 1000L
@@ -248,7 +247,7 @@ class HomeViewModel @Inject constructor(
     internal var catalogUpdateJob: Job? = null
     internal var hasRenderedFirstCatalog = false
     // Halve cold-start catalog fan-out on low-RAM boxes to cut the peak load+decode spike.
-    internal val catalogLoadConcurrency = if (DeviceMemoryTier.isLowRam) 2 else MAX_CATALOG_LOAD_CONCURRENCY
+    internal val catalogLoadConcurrency = eagerHomeCatalogCount()
     internal val catalogLoadSemaphore = Semaphore(catalogLoadConcurrency)
     internal var pendingCatalogLoads = 0
     internal val activeCatalogLoadJobs = mutableSetOf<Job>()
@@ -1073,7 +1072,8 @@ class HomeViewModel @Inject constructor(
                 // catalog arrivals are batched into a single heavy update pass.
                 !hasRenderedFirstCatalog && hasAnyCatalogRows() -> {
                     hasRenderedFirstCatalog = true
-                    150L
+                    // Everything asked for is here: nothing left to wait for.
+                    if (pendingCatalogLoads == 0) 0L else 150L
                 }
                 // During bulk loading, batch aggressively — placeholders are
                 // already visible so the user won't notice the delay.

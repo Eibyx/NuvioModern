@@ -63,7 +63,7 @@ fun TrackingAddonConsentDialog(
         checkboxFocusRequester.requestFocus()
     }
 
-    androidx.compose.ui.window.Dialog(
+    com.nuvio.tv.ui.kai.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {

@@ -51,4 +51,32 @@ class LibraryFontRegistryTest {
         assertEquals(listOf("ok.ttf"), names)
         dir.deleteRecursively()
     }
+
+    @Test
+    fun `a subtitle put on without a reload brings each font once`() {
+        val dir = Files.createTempDirectory("kai-fonts").toFile()
+        val registry = LibraryFontRegistry()
+        val shared = font(dir, "A.ttf", 10)
+        registry.register("first", listOf(shared))
+        registry.register("second", listOf(shared, font(dir, "B.ttf", 20)))
+        val names = mutableListOf<String>()
+        assertEquals(1, registry.addMissingFontsFor("first") { name, _ -> names.add(name) })
+        assertEquals(1, registry.addMissingFontsFor("second") { name, _ -> names.add(name) })
+        assertEquals(0, registry.addMissingFontsFor("second") { _, _ -> error("libass has them") })
+        assertEquals(listOf("A.ttf", "B.ttf"), names)
+        // A new player or a reload starts without fonts.
+        registry.onFontsDropped()
+        assertEquals(2, registry.addMissingFontsFor("second") { _, _ -> true })
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun `a font turned away because another subtitle was chosen goes in next time`() {
+        val dir = Files.createTempDirectory("kai-fonts").toFile()
+        val registry = LibraryFontRegistry()
+        registry.register("t", listOf(font(dir, "A.ttf", 10)))
+        assertEquals(0, registry.addMissingFontsFor("t") { _, _ -> false })
+        assertEquals(1, registry.addMissingFontsFor("t") { _, _ -> true })
+        dir.deleteRecursively()
+    }
 }

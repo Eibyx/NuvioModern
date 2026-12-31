@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.R
+import com.nuvio.tv.core.util.tr
 import com.nuvio.tv.data.local.AutoSkipSegmentType
 import com.nuvio.tv.data.local.InternalPlayerEngine
 import com.nuvio.tv.data.local.PlayerPreference
@@ -185,6 +186,13 @@ internal fun PlaybackPlayerInterfaceSection(
         subtitle = stringResource(R.string.playback_parental_guide_sub),
         checked = settings.parentalGuideEnabled,
         onToggle = { onUpdate { setParentalGuideEnabled(!settings.parentalGuideEnabled) } },
+        enabled = internalPlayer
+    )
+    SettingsToggleRow(
+        title = tr("Miniaturas al adelantar", "Thumbnails while seeking"),
+        subtitle = tr("Al dejar presionada la flecha ves la imagen del momento al que vas. Funciona con ExoPlayer; si a la TV le queda poca memoria, no salen. Apágalas si adelantar se siente lento.", "Holding the arrow shows the picture of the moment you are going to. It works with ExoPlayer; when the TV is short of memory they do not show. Turn them off if seeking feels slow."),
+        checked = settings.seekThumbnailsEnabled,
+        onToggle = { onUpdate { setSeekThumbnailsEnabled(!settings.seekThumbnailsEnabled) } },
         enabled = internalPlayer
     )
     // Chapters work on both engines.

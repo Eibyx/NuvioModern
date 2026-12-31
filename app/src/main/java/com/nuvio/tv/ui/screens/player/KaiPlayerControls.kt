@@ -92,6 +92,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
@@ -384,7 +385,8 @@ internal fun KaiPlayerControls(
         if (darker > 0f) drawRect(colors.shade, alpha = 0.58f * darker)
     }) {
         AnimatedVisibility(
-            visible = pause != null && !moreOpen,
+            // It makes room for the picture of the moment while going forwards or back.
+            visible = pause != null && !moreOpen && jump == null,
             enter = fadeIn(tween(320)),
             exit = fadeOut(tween(180)),
             modifier = Modifier.align(Alignment.TopCenter)
@@ -728,7 +730,9 @@ internal fun KaiSeekBar(
     onFocused: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onSeekPreview: (Long) -> Unit = {},
-    onSeekCommit: () -> Unit = {}
+    onSeekCommit: () -> Unit = {},
+    /** What is written over the bar, that the thumbnail has to clear. */
+    thumbnailOver: Dp = 38.dp
 ) {
     val now = timeline.value
     val style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -744,25 +748,32 @@ internal fun KaiSeekBar(
             textAlign = TextAlign.End,
             modifier = Modifier.width(TIME_WIDTH).padding(end = 14.dp)
         )
-        KaiTrack(
-            position = now.currentPosition,
-            duration = now.duration,
-            buffered = now.bufferedPosition,
-            chapters = chapters,
-            skipIntervals = skipIntervals,
-            colors = colors,
-            modifier = Modifier.weight(1f).seekKeys(
-                focusRequester = focusRequester,
-                upFocusRequester = upFocusRequester,
-                downFocusRequester = downFocusRequester,
-                onUpKey = onUpKey,
-                onClick = onClick,
-                onSeekPreview = onSeekPreview,
-                onSeekCommit = onSeekCommit
-            ),
-            canFocus = focusRequester != null,
-            onFocused = onFocused
-        )
+        Box(Modifier.weight(1f)) {
+            KaiTrack(
+                position = now.currentPosition,
+                duration = now.duration,
+                buffered = now.bufferedPosition,
+                chapters = chapters,
+                skipIntervals = skipIntervals,
+                colors = colors,
+                modifier = Modifier.fillMaxWidth().seekKeys(
+                    focusRequester = focusRequester,
+                    upFocusRequester = upFocusRequester,
+                    downFocusRequester = downFocusRequester,
+                    onUpKey = onUpKey,
+                    onClick = onClick,
+                    onSeekPreview = onSeekPreview,
+                    onSeekCommit = onSeekCommit
+                ),
+                canFocus = focusRequester != null,
+                onFocused = onFocused
+            )
+            SeekThumbnailBubble(
+                place = if (now.duration > 0L) (now.currentPosition.toFloat() / now.duration).coerceIn(0f, 1f) else 0f,
+                over = thumbnailOver,
+                colors = colors
+            )
+        }
         Text(
             text = formatTime(now.duration),
             style = style,
@@ -990,7 +1001,13 @@ internal fun KaiSeekOnly(
                 )
                 Spacer(Modifier.height(6.dp))
             }
-            KaiSeekBar(timeline = timeline, chapters = chapters, colors = colors, skipIntervals = skipIntervals)
+            KaiSeekBar(
+                timeline = timeline,
+                chapters = chapters,
+                colors = colors,
+                skipIntervals = skipIntervals,
+                thumbnailOver = if (showChapterTitle && chapter >= 0) 64.dp else 38.dp
+            )
         }
     }
 }

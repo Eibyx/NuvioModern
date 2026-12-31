@@ -638,6 +638,14 @@ class PlaybackSettingsViewModel @Inject constructor(
         playerSettingsDataStore.setStreamReuseLastLinkCacheHours(hours)
     }
 
+    suspend fun setSeekThumbnailsEnabled(enabled: Boolean) {
+        playerSettingsDataStore.setSeekThumbnailsEnabled(enabled)
+    }
+
+    suspend fun setReadAheadEnabled(enabled: Boolean) {
+        playerSettingsDataStore.setReadAheadEnabled(enabled)
+    }
+
     suspend fun setVodCacheSizeMode(mode: VodCacheSizeMode) {
         playerSettingsDataStore.setVodCacheSizeMode(mode)
     }

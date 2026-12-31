@@ -66,6 +66,8 @@ private const val CW_MAX_ENRICHMENT_CONCURRENCY = 4
 private const val CW_RETRY_ITEMS = 20
 private val CW_RETRY_WAITS_MS = listOf(20_000L, 60_000L, 180_000L)
 private const val CW_PROGRESS_DEBOUNCE_MS = 500L
+// The first screen waits for this row, so until it has answered once only the start-up burst is joined.
+private const val CW_FIRST_DEBOUNCE_MS = 120L
 private const val CW_BADGE_SAVE_EVERY = 16
 
 private data class ProgressSnapshot(
@@ -345,7 +347,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 hasLoadedRemoteProgress = hasLoadedRemoteProgress,
                 rewatchRuns = rewatchRuns
             )
-        }.debounce(CW_PROGRESS_DEBOUNCE_MS).holdWhilePlayerOpen().collectLatest { snapshot ->
+        }.debounce { if (_initialCwResolved.value) CW_PROGRESS_DEBOUNCE_MS else CW_FIRST_DEBOUNCE_MS }.holdWhilePlayerOpen().collectLatest { snapshot ->
             cwLastCycleStartedAtMs = System.currentTimeMillis()
             val debug = CwDebugSession()
             val pipelineProfileId = profileManager.activeProfileId.value

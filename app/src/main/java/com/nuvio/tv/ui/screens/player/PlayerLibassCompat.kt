@@ -67,12 +67,14 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
         .build()
 
     assHandlersByPlayer[player] = assHandler
+    libraryFonts.onFontsDropped()
     libraryFontsByPlayer[player] = libraryFonts
     assHandler.init(player)
     // Registered after AssHandler, so it runs after libass has dropped the fonts: only a check
     // that the reload's transition did come before the folder subtitle's parser (see the registry).
     player.addListener(object : androidx.media3.common.Player.Listener {
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            libraryFonts.onFontsDropped()
             assSubtitleParserFactory.onMediaItemTransition()
         }
     })

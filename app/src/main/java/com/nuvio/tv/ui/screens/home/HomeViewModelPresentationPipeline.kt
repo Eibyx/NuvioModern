@@ -195,6 +195,7 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
     }
 
     viewModelScope.launch {
+        var isFirst = true
         combine(
             baseLayoutUiPrefsFlow,
             modernLayoutPrefsFlow,
@@ -210,7 +211,8 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
             )
         }
             .distinctUntilChanged()
-            .debounce(300)
+            // What was saved is applied at once when the app opens; later changes come in runs.
+            .debounce { if (isFirst) 0L.also { isFirst = false } else 300L }
             .collectLatest { prefs ->
                 val effectivePosterLabelsEnabled = if (prefs.layout == HomeLayout.MODERN) {
                     prefs.modernPosterLabelsEnabled

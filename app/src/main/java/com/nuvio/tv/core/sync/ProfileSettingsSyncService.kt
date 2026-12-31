@@ -111,6 +111,8 @@ private val localOnlyPlayerProfileSettingsKeys = setOf(
     "external_player_forward_subtitles",
     "external_player_send_skip_segments",
     "vod_cache_enabled",
+    "read_ahead_enabled",
+    "seek_thumbnails_enabled",
     "vod_cache_size_mode",
     "vod_cache_size_mb",
     "use_parallel_connections",

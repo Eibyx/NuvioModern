@@ -280,6 +280,14 @@ private fun DiskCacheControls(
     val context = LocalContext.current
 
     SettingsToggleRow(
+        title = stringResource(R.string.kai_storage_buffer),
+        subtitle = stringResource(R.string.kai_storage_buffer_sub),
+        checked = settings.readAheadEnabled,
+        onToggle = { onUpdate { setReadAheadEnabled(!settings.readAheadEnabled) } },
+        expandSubtitleOnFocus = true
+    )
+
+    SettingsToggleRow(
         title = stringResource(R.string.playback_cache_vod),
         subtitle = stringResource(R.string.playback_cache_vod_sub),
         checked = settings.vodCacheEnabled,
@@ -287,7 +295,7 @@ private fun DiskCacheControls(
         expandSubtitleOnFocus = true
     )
 
-    if (!settings.vodCacheEnabled) return
+    if (!settings.vodCacheEnabled && !settings.readAheadEnabled) return
 
     val autoMode = settings.vodCacheSizeMode == VodCacheSizeMode.AUTO
     SettingsToggleRow(

@@ -85,6 +85,7 @@ import com.nuvio.tv.ui.kai.KaiGlass
 import com.nuvio.tv.ui.kai.KaiHeading
 import com.nuvio.tv.ui.kai.KaiPressable
 import com.nuvio.tv.ui.kai.KaiTextField
+import com.nuvio.tv.ui.kai.KaiTextSize
 import com.nuvio.tv.ui.kai.KaiThemeMode
 import com.nuvio.tv.ui.kai.kaiGlass
 import com.nuvio.tv.ui.kai.kaiInk
@@ -268,6 +269,17 @@ fun ThemeSettingsContent(
             subtitle = tr("La letra de los menús y los textos. También puedes traer la tuya, en .ttf u .otf. La de los subtítulos se elige aparte, en Subtítulos y letras.", "The font of the menus and texts. You can bring your own too, in .ttf or .otf. The one for subtitles is chosen apart, in Subtitles and fonts."),
             value = KaiAppearance.ownFont ?: uiState.selectedFont.displayName,
             onClick = { showFontDialog = true }
+        )
+        SettingsActionRow(
+            title = tr("Tamaño de los textos", "Text size"),
+            subtitle = tr("Presiona OK para pasar al siguiente tamaño y lo ves al momento. Los subtítulos tienen su propio tamaño, en Subtítulos y letras.", "Press OK to go to the next size and see it at once. Subtitles have their own size, in Subtitles and fonts."),
+            value = when (KaiAppearance.textSize) {
+                KaiTextSize.SMALL -> tr("Pequeño", "Small")
+                KaiTextSize.NORMAL -> tr("Normal", "Normal")
+                KaiTextSize.BIG -> tr("Grande", "Big")
+                KaiTextSize.BIGGER -> tr("Más grande", "Bigger")
+            },
+            onClick = { KaiAppearance.chooseTextSize(KaiAppearance.textSize.next()) }
         )
         SettingsActionRow(
             title = tr("Idioma de la app", "App language"),

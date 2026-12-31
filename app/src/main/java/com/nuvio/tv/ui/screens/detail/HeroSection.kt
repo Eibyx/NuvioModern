@@ -24,6 +24,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
@@ -118,6 +120,7 @@ internal fun HeroContentSection(
     onRandomEpisodeClick: () -> Unit = {},
     randomEpisodeFocusRequester: FocusRequester? = null,
     onChooseArtwork: () -> Unit = {},
+    release: TitleRelease? = null,
     sites: List<SiteRating> = emptyList(),
     sitesPending: Boolean = false,
     playButtonFocusRequester: FocusRequester? = null,
@@ -151,6 +154,10 @@ internal fun HeroContentSection(
             Spacer(Modifier.height(12.dp))
         }
         KaiFacts(facts = facts, ink = ink, modifier = Modifier.widthIn(max = 620.dp))
+        release?.line?.let { line ->
+            Spacer(Modifier.height(7.dp))
+            ReleaseLine(text = line, ink = ink, modifier = Modifier.widthIn(max = 620.dp))
+        }
         meta.description?.takeIf { it.isNotBlank() }?.let { synopsis ->
             // The line of the focus is drawn outside of the text: it keeps clear of the facts.
             Spacer(Modifier.height(5.dp + SYNOPSIS_EDGE))
@@ -228,6 +235,15 @@ internal fun HeroContentSection(
                 },
                 onFocus = onFocus
             )
+            if (release != null) {
+                KaiRound(
+                    icon = if (release.reminded) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                    name = if (release.reminded) tr("Dejar de avisarme", "Stop telling me") else tr("Avisarme cuando salga", "Tell me when it is out"),
+                    selected = release.reminded,
+                    onClick = release.onToggle,
+                    onFocus = onFocus
+                )
+            }
             if (trailerAvailable) {
                 KaiRound(
                     icon = Icons.Rounded.Theaters,

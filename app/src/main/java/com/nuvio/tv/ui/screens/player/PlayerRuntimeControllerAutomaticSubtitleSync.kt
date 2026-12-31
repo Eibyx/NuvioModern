@@ -698,12 +698,20 @@ private suspend fun PlayerRuntimeController.applyLibassAutoSyncResult(
     } ?: return false
     if (!stillApplicable()) return false
     if (chosenSubtitle.url != selectedUrl) selectAddonSubtitle(chosenSubtitle)
-    AutoSyncLibassSubtitles.apply(
+    // Drawn by libass on its own: the synced copy takes the place of that track, and of its download if it is still going.
+    val external = activeLibassExternalSubtitleKey == chosenSubtitle.url
+    val applied = AutoSyncLibassSubtitles.apply(
         assHandler = assHandler,
         trackId = buildAddonSubtitleTrackId(chosenSubtitle),
         retimedText = retimed,
+        preferExternalTrack = external,
+        shouldCommit = {
+            stillApplicable() && (!external || activeLibassExternalSubtitleKey == chosenSubtitle.url)
+        },
+        onCommitted = { if (external) cancelLibassAddonSubtitleLoad() },
     )
-    return true
+    if (applied) invalidateLibassOverlay()
+    return applied
 }
 
 /**

@@ -154,7 +154,9 @@ class ProfileManager @Inject constructor(
         if (dataStoreDir.exists()) {
             dataStoreDir.listFiles()?.forEach { file ->
                 // Shadow copies too: a store that fails to parse is restored from its .bak.
-                if (file.name.endsWith(suffixWithExtension) || file.name.endsWith("$suffixWithExtension.bak")) {
+                if (file.name.endsWith(suffixWithExtension) ||
+                    file.name.endsWith("$suffixWithExtension.bak") ||
+                    file.name.endsWith("$suffixWithExtension.bak.tmp")) {
                     file.delete()
                 }
             }
@@ -164,6 +166,8 @@ class ProfileManager @Inject constructor(
         if (pluginCodeDir.exists()) {
             pluginCodeDir.deleteRecursively()
         }
+
+        com.nuvio.tv.core.calendar.ReleaseReminders.forget(context, profileId)
 
         // Continue Watching cache that Home shows before its pipeline has run.
         File(context.filesDir, "cw_enrichment").listFiles()?.forEach { file ->

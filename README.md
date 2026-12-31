@@ -57,17 +57,18 @@ Entra con tu cuenta de Nuvio y aparecen tus perfiles, tus complementos, tu bibli
 - Tema oscuro, claro o según la hora, con tres estilos: **Normal**, **Glass** y **Gradiente**.
 - Colores a elegir para la línea de selección, los botones y las barras.
 - Cambia el **logo, el fondo y el póster** de cualquier título.
-- Pon **tu propia letra** (`.ttf` u `.otf`) en toda la app.
+- Pon **tu propia letra** (`.ttf` u `.otf`) en toda la app y elige el tamaño de los textos.
 
 ### 📺 Fichas
 - Notas de IMDb, Trakt, TMDB, Rotten Tomatoes, MyAnimeList y otros sitios bajo el logo, y la nota de cada episodio en una tabla.
 - El logo y el fondo se quedan fijos mientras bajas por los episodios, el elenco y los títulos parecidos.
 - Página de cada actor con biografía, filmografía y fotos.
+- Qué día sale el próximo episodio, con un **aviso al abrir la app** si lo pides.
 
 ### ▶️ Reproductor
 - Dos motores, **ExoPlayer** y **mpv**. Si la TV no puede decodificar un formato, la app pasa sola a mpv.
 - **Saltar intro, resumen y créditos**, marcados en la barra.
-- Varios toques seguidos hacen un solo salto, y ves cuánto avanzas.
+- Varios toques seguidos hacen un solo salto, y ves cuánto avanzas. Con la flecha presionada salen **miniaturas** del video (ExoPlayer).
 - Episodios, capítulos, fuentes, audio, velocidad y ajuste de pantalla sin salir del video.
 - Modo noche, volumen extra y voces más fuertes.
 - En pausa, el logo y el resumen del episodio.
@@ -88,6 +89,7 @@ Entra con tu cuenta de Nuvio y aparecen tus perfiles, tus complementos, tu bibli
 
 ### ⚡ Para TVs con poca memoria
 - Ajusta cuánta memoria usan el video y las imágenes según la RAM de la TV.
+- El video se adelanta en el **almacenamiento** de la TV y en la RAM quedan unos 10 segundos.
 - Mientras ves un video, el inicio deja de buscar datos por detrás.
 - La lista de fuentes marca **la mejor para tu TV** según tu velocidad de internet, que se mide desde la misma app.
 - El registro para diagnosticar fallos oculta tus enlaces y claves.
@@ -108,7 +110,7 @@ Cada versión trae un archivo `SHA256SUMS.txt` para comprobar que el APK está c
 Necesitas JDK 17 o superior y el SDK de Android. Copia `local.example.properties` como `local.properties` y pon tus propias claves: el repositorio no incluye ninguna.
 
 ```bash
-./gradlew :app:assembleLiteRelease -PkaiEdition=2 -PkaiVersionName=3.1.9 -PkaiVersionCode=19
+./gradlew :app:assembleLiteRelease -PkaiEdition=2 -PkaiVersionName=3.2.0 -PkaiVersionCode=20
 ```
 
 Las versiones publicadas salen de [este flujo de GitHub Actions](.github/workflows/kai-release-armv7.yml), que pasa las pruebas, compila, firma y revisa el APK.
@@ -117,6 +119,7 @@ Las versiones publicadas salen de [este flujo de GitHub Actions](.github/workflo
 
 - [NuvioTV](https://github.com/NuvioMedia/NuvioTV), la app original de Tapframe y colaboradores.
 - [NuvioTV Lite](https://github.com/hackerslash/NuvioTV-Lite), de hackerslash, la base ligera de este proyecto.
+- [NuvioTV de chrisk325](https://github.com/chrisk325/NuvioTV), de donde viene la idea y parte del código para guardar el video en el almacenamiento.
 - ExoPlayer (Media3), mpv, libass y las demás bibliotecas, con sus licencias en **Ajustes → Acerca de**.
 
 Es un proyecto independiente, sin relación oficial con Nuvio. Los nombres y logos de servicios pertenecen a sus dueños.

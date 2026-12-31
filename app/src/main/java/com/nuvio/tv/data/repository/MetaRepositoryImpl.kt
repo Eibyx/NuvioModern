@@ -22,6 +22,7 @@ import com.nuvio.tv.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -204,8 +205,8 @@ class MetaRepositoryImpl @Inject constructor(
         emit(NetworkResult.Loading)
 
         val url = buildMetaUrl(addonBaseUrl, effectiveType, id)
-        val deferred = inFlightMeta.getOrPut(cacheKey) {
-            repositoryScope.async {
+        val deferred = inFlightMeta.joinOrStart(cacheKey) {
+            repositoryScope.async(start = CoroutineStart.LAZY) {
                 try {
                     val response = api.getMeta(url)
                     if (response.isSuccessful) {
@@ -356,8 +357,8 @@ class MetaRepositoryImpl @Inject constructor(
             return@flow
         }
 
-        val deferred = inFlightAddonMeta.getOrPut(cacheKey) {
-            repositoryScope.async {
+        val deferred = inFlightAddonMeta.joinOrStart(cacheKey) {
+            repositoryScope.async(start = CoroutineStart.LAZY) {
                 try {
                     // Kept here rather than in the enclosing flow's lists: this
                     // Deferred is shared, so only its creator would see those, and
@@ -507,8 +508,8 @@ class MetaRepositoryImpl @Inject constructor(
             "Trying primary meta addonId=${addon.id} addonName=${addon.name} type=$candidateType id=$id url=${url.redactedUrlForLog()}"
         )
 
-        val deferred = inFlightPrimaryMeta.getOrPut(cacheKey) {
-            repositoryScope.async {
+        val deferred = inFlightPrimaryMeta.joinOrStart(cacheKey) {
+            repositoryScope.async(start = CoroutineStart.LAZY) {
                 try {
                     val response = api.getMeta(url)
                     if (response.isSuccessful) {

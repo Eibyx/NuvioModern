@@ -98,6 +98,11 @@ jobs:
             --tests 'com.nuvio.tv.data.repository.KaiAniListCompletionHookTest' --tests 'com.nuvio.tv.data.repository.AddonManifestPlaceholderTest' \
             --tests 'com.nuvio.tv.ui.screens.home.HomeEnrichmentRepositoryBoundaryTest' --tests 'com.nuvio.tv.ui.screens.collection.FolderCalledOffFetchTest' \
             --tests 'com.nuvio.tv.ui.screens.player.LibraryFontRegistryTest' \
+            --tests 'com.nuvio.tv.ui.screens.player.LibassExternalSubtitleTest' --tests 'com.nuvio.tv.ui.screens.player.AddonSubtitleAttachTest' --tests 'com.nuvio.tv.ui.screens.player.SubtitleChoiceAcrossRebuildTest' \
+            --tests 'com.nuvio.tv.ui.screens.player.RedirectPinningDataSourceTest' --tests 'com.nuvio.tv.ui.screens.player.ChapterSkipIntervalsTest' --tests 'com.nuvio.tv.ui.screens.player.VodReadAheadTest' \
+            --tests 'com.nuvio.tv.ui.screens.player.SeekThumbnailsTest' --tests 'com.nuvio.tv.core.player.StorageRamLoadControlTest' \
+            --tests 'com.nuvio.tv.data.local.ProfileDataStoreFactoryStartupIoTest' --tests 'com.nuvio.tv.ui.screens.home.HomeCatalogPrefetcherTest' --tests 'com.nuvio.tv.data.repository.SharedRequestsTest' \
+            --tests 'com.nuvio.tv.core.calendar.ReleaseRemindersTest' --tests 'com.nuvio.tv.ui.kai.TextSizeTest' \
             --tests 'com.nuvio.tv.ui.screens.player.MpvLowEndTuningTest' --tests 'com.nuvio.tv.ui.screens.player.MpvPictureShapeTest' \
             --tests 'com.nuvio.tv.data.local.WatchProgressPreferencesStorageTest' --tests 'com.nuvio.tv.core.image.*' \
             --tests 'com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest' \
@@ -182,6 +187,17 @@ jobs:
             cat > notes.md <<NOTES
           Nuvio Modern — NuvioTV Lite con el diseño nuevo y las funciones de Kai. Solo armeabi-v7a (Android 7+). Antes se llamaba NuvioLiteKai 2: para Android es otra app, se instala aparte y hay que volver a entrar con la cuenta de Nuvio.
 
+          - El video se guarda por delante en el almacenamiento de la TV y en la RAM quedan solo unos 10 segundos: menos memoria usada y menos cortes. Se borra al terminar y siempre deja espacio libre. Si la TV está casi llena, funciona como antes. Se apaga en Ajustes, Reproducción.
+          - Miniaturas al adelantar: al dejar presionada la flecha ves la imagen del momento al que vas. Funciona con ExoPlayer; si queda poca memoria no salen. Se apagan en Ajustes, Reproducción.
+          - Si el video se queda cargando con todo ya descargado, el reproductor se vuelve a abrir solo en el mismo segundo.
+          - Los subtítulos .ass de un complemento, de tus carpetas o del celular se ponen sin reiniciar el video.
+          - El audio y el subtítulo que elegiste se mantienen cuando el reproductor se vuelve a abrir.
+          - Adelantar y retroceder tarda menos: la app recuerda la dirección final del enlace en vez de preguntarla cada vez.
+          - Saltar intro y créditos también cuando el archivo solo trae el nombre de la canción.
+          - El inicio pide sus primeros catálogos en cuanto se abre la app, y la cuenta se sincroniza después de que ya ves algo en pantalla.
+          - Un catálogo o una ficha que falla porque la TV aún no tiene internet ya no se queda fallando hasta reiniciar la app.
+          - En la ficha sale qué día se estrena el próximo episodio o la película, con un botón para que te avise. El aviso aparece al abrir la app: no hay nada funcionando con la app cerrada.
+          - Tamaño de los textos: pequeño, normal, grande o más grande, en Ajustes, Apariencia.
           - Reproductor: al cerrar Subtítulos, Audio, Episodios u otra opción, el control se queda en ese botón. Antes siempre volvía al de reproducir.
           - Los videos con audio Dolby TrueHD estéreo, comunes en anime de Blu-ray, ya se reproducen con ExoPlayer. Antes se quedaban con el círculo de carga y la barra saltaba sola (de 1 a 38 segundos, y así).
           - Un trozo dañado de audio TrueHD ya no puede cerrar la app en TVs de 32 bits (arreglo del Nuvio oficial).

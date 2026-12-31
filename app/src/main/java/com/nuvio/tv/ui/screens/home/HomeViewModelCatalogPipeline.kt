@@ -49,9 +49,11 @@ private data class CatalogUpdateResult(
 @OptIn(FlowPreview::class)
 internal fun HomeViewModel.observeCollectionsPipeline() {
     viewModelScope.launch {
+        var isFirst = true
         collectionsDataStore.collections
             .distinctUntilChanged()
-            .debounce(300)
+            // The saved ones are read once at start; only a run of changes is worth waiting for.
+            .debounce { if (isFirst) 0L.also { isFirst = false } else 300L }
             .collectLatest { collections ->
                 // Deduplicate by collection ID (keep last occurrence) to prevent
                 // duplicate LazyColumn keys when users import overlapping collections.

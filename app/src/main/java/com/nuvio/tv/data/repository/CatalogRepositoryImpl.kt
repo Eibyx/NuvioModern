@@ -17,6 +17,7 @@ import com.nuvio.tv.domain.repository.CatalogRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -103,8 +104,8 @@ class CatalogRepositoryImpl @Inject constructor(
         )
 
         // Dedup concurrent identical requests; mapping runs off-main via repositoryScope.
-        val deferred = inFlight.getOrPut(url) {
-            repositoryScope.async {
+        val deferred = inFlight.joinOrStart(url) {
+            repositoryScope.async(start = CoroutineStart.LAZY) {
                 try {
                     when (val result = safeApiCall(context) { api.getCatalog(url) }) {
                         is NetworkResult.Success -> {

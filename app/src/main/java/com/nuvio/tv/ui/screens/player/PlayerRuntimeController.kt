@@ -141,7 +141,8 @@ class PlayerRuntimeController(
         internal const val TRACK_FRAME_RATE_GRACE_MS = 1500L
         internal const val FIRST_FRAME_TIMEOUT_MS = 12_000L
         // Stall watchdog: re-seeks past the buffered edge if bufferedPosition stops
-        // advancing during STATE_BUFFERING. Fires before OkHttp's readTimeout.
+        // advancing during STATE_BUFFERING, or rebuilds the player if the buffer is
+        // already full. Fires before OkHttp's readTimeout.
         internal const val STALL_WATCHDOG_THRESHOLD_MS = 15_000L
         internal const val STALL_WATCHDOG_POLL_INTERVAL_MS = 1_000L
         internal const val MAX_TIMEOUT_RECOVERY_ATTEMPTS = 2
@@ -228,8 +229,32 @@ class PlayerRuntimeController(
         }
     }
 
+    // Read from the published state and not from the player, which only its own thread may touch. Null
+    // while the app is not on screen, so nothing keeps downloading behind the user's back.
+    private val readAheadPlaybackStateProvider: () -> VodReadAhead.PlaybackState? = provider@{
+        if (isInBackground || _exoPlayer == null) return@provider null
+        val timeline = playbackTimeline.value
+        val state = _uiState.value
+        VodReadAhead.PlaybackState(
+            positionMs = timeline.currentPosition,
+            bufferedPositionMs = timeline.bufferedPosition,
+            durationMs = timeline.duration,
+            isPlaying = state.isPlaying,
+            isBuffering = state.isBuffering
+        )
+    }
+
+    internal val seekThumbnails = SeekThumbnails(
+        context = context.applicationContext,
+        scope = scope,
+        // mpv reads the video by itself, and what ExoPlayer was given before is another one.
+        source = { mediaSourceFactory.thumbnailSource.takeIf { _exoPlayer != null } },
+        videoHeight = { _exoPlayer?.videoFormat?.height ?: 0 }
+    )
+
     init {
         PlayerMediaSourceFactory.vodCachePlayheadBytesProvider = vodCachePlayheadBytesProvider
+        VodReadAhead.playbackStateProvider = readAheadPlaybackStateProvider
     }
 
     // Closed on exit (stopAndRelease) or when the ViewModel is cleared, whichever comes first.
@@ -338,6 +363,9 @@ class PlayerRuntimeController(
         if (PlayerMediaSourceFactory.vodCachePlayheadBytesProvider === vodCachePlayheadBytesProvider) {
             PlayerMediaSourceFactory.vodCachePlayheadBytesProvider = null
         }
+        if (VodReadAhead.playbackStateProvider === readAheadPlaybackStateProvider) {
+            VodReadAhead.playbackStateProvider = null
+        }
         val ownAllocator = _loadControl?.allocator
         if (ownAllocator != null && NuvioExoPlayerPerformanceHelper.liveAllocator === ownAllocator) {
             NuvioExoPlayerPerformanceHelper.liveAllocator = null
@@ -380,6 +408,15 @@ class PlayerRuntimeController(
                 .collect { isPlaying ->
                     com.nuvio.tv.core.recommendations.TvRecommendationManager.isPlaybackActive.value = isPlaying
                 }
+        }
+    }
+
+    init {
+        scope.launch {
+            _uiState
+                .map { it.pendingPreviewSeekPosition }
+                .distinctUntilChanged()
+                .collect { seekThumbnails.want(it, playbackTimeline.value.duration) }
         }
     }
 
@@ -468,6 +505,8 @@ class PlayerRuntimeController(
     internal var vodTelemetryJob: Job? = null
     internal var firstFrameWatchdogJob: Job? = null
     internal var stallWatchdogJob: Job? = null
+    internal var stallRebuildStreamUrl: String? = null
+    internal var stallRebuildPositionMs: Long = 0L
     internal var seekSourceLogJob: Job? = null
     internal var hideControlsJob: Job? = null
     internal var hideSeekOverlayJob: Job? = null
@@ -490,6 +529,9 @@ class PlayerRuntimeController(
     internal var mpvAddonSubtitleSelectionJob: Job? = null // AutoSync hook
     /** ExoPlayer sidecar path: external addon cues without setMediaSource (preserves buffer). */
     internal var sidecarSubtitleJob: Job? = null
+    @Volatile internal var libassAddonSubtitleJob: Job? = null
+    /** Add-on or folder ASS/SSA that libass draws by itself, without reloading the video (read off the main thread too). */
+    @Volatile internal var activeLibassExternalSubtitleKey: String? = null
     internal var sidecarGenerationCounter: Long = 0L // AutoSync hook
     internal var activeSidecarGeneration: Long = 0L // AutoSync hook
     internal var activeSidecarSubtitleKey: String? = null
@@ -943,6 +985,7 @@ class PlayerRuntimeController(
         torrentService.shutdown()
         startupLoadingReportJob?.cancel()
         vodTelemetryJob?.cancel()
+        seekThumbnails.release()
         mediaSourceFactory.shutdown()
         sourceChipErrorDismissJob?.cancel()
         sourceStreamsScope?.cancel()

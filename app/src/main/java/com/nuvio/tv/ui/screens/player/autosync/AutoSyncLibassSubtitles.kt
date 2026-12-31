@@ -12,15 +12,33 @@ import com.nuvio.tv.libass.media.parser.AssFullSubtitleParser
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+
+internal enum class LibassTrackWriteMode {
+    EXTERNAL_TRACK,
+    REPLACE_TRACK,
+}
+
+internal fun selectLibassTrackWriteMode(
+    preferExternalTrack: Boolean,
+    hasExternalTrack: Boolean,
+): LibassTrackWriteMode =
+    if (preferExternalTrack || hasExternalTrack) {
+        LibassTrackWriteMode.EXTERNAL_TRACK
+    } else {
+        LibassTrackWriteMode.REPLACE_TRACK
+    }
 
 /**
  * AutoSync for ASS/SSA add-on subtitles that libass draws.
  *
  * libass keeps the whole subtitle file in its own track, so AutoSync cannot retime cues the way it
- * does for the sidecar renderer. Instead [AssHandler.replaceTrack] swaps the track registered under
- * the subtitle's track id for one filled with a copy whose Dialogue Start/End times are rewritten.
- * Styles, fonts, positioning and effects are untouched, and the media source is not reloaded.
+ * does for the sidecar renderer. Instead [AssHandler.setExternalTrack] (buffer-preserving external
+ * path) or [AssHandler.replaceTrack] (MediaSource-attached path) swaps the track for a copy whose
+ * Dialogue Start/End times are rewritten. Styles, fonts, positioning and effects are untouched,
+ * and the media source is not reloaded.
  *
  * The retimed copy is also remembered per track id, so if Media3 loads that subtitle again (a media
  * reload of the same stream) libass gets the synced copy instead of the original. It is forgotten
@@ -45,22 +63,49 @@ internal object AutoSyncLibassSubtitles {
     }
 
     /**
-     * Shows [retimedText] in place of the subtitle libass registered under [trackId].
-     * [AssHandler.replaceTrack] parses the copy into a new track before the renderer switches to
-     * it, so the subtitle never disappears while a large file parses, and releases the old track.
-     * It runs on AutoSync's background dispatcher, as Media3's loader parses the original.
+     * Shows [retimedText] in place of the active libass add-on subtitle. Writes through
+     * [AssHandler.setExternalTrack] when [preferExternalTrack] or [AssHandler.hasExternalTrack] is
+     * true, and [AssHandler.replaceTrack] otherwise, on AutoSync's background dispatcher.
+     *
+     * Returns true if the write committed, even when the coroutine is cancelled right after it, so
+     * the caller can finish a write that already shows. Returns false if [shouldCommit] rejected
+     * under the [assHandler] monitor, and throws if the coroutine was cancelled before the write.
+     * [onCommitted] runs inside the same monitor only after the write succeeds.
      */
-    suspend fun apply(assHandler: AssHandler, trackId: String, retimedText: String) {
+    suspend fun apply(
+        assHandler: AssHandler,
+        trackId: String,
+        retimedText: String,
+        preferExternalTrack: Boolean = false,
+        shouldCommit: () -> Boolean = { true },
+        onCommitted: () -> Unit = {},
+    ): Boolean {
         val bytes = retimedText.toByteArray(Charsets.UTF_8)
         val libassTrackId = libassTrackId(trackId, trackIdsByHandler[assHandler].orEmpty())
-        synchronized(retimedByHandler) {
-            retimedByHandler.getOrPut(assHandler) { ConcurrentHashMap() }[libassTrackId] = bytes
-        }
         val format = Format.Builder()
             .setId(libassTrackId)
             .setSampleMimeType(MimeTypes.TEXT_SSA)
             .build()
-        withContext(AutomaticSubtitleSync.autoSyncDispatcher) { assHandler.replaceTrack(format, bytes) }
+        var committed = false
+        try {
+            withContext(AutomaticSubtitleSync.autoSyncDispatcher) {
+                synchronized(assHandler) {
+                    if (!isActive || !shouldCommit()) return@withContext
+                    when (selectLibassTrackWriteMode(preferExternalTrack, assHandler.hasExternalTrack())) {
+                        LibassTrackWriteMode.EXTERNAL_TRACK -> assHandler.setExternalTrack(bytes)
+                        LibassTrackWriteMode.REPLACE_TRACK -> assHandler.replaceTrack(format, bytes)
+                    }
+                    synchronized(retimedByHandler) {
+                        retimedByHandler.getOrPut(assHandler) { ConcurrentHashMap() }[libassTrackId] = bytes
+                    }
+                    committed = true
+                    onCommitted()
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            if (!committed) throw cancelled
+        }
+        return committed
     }
 
     /**

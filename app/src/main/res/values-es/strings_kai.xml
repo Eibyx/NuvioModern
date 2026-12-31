@@ -17,4 +17,8 @@
     <string name="kai_anilist_unresolved_entry">AniList: esta entrada no tiene un ID que tus add-ons puedan abrir.</string>
     <string name="kai_library_empty_anilist_not_auth_title">Conecta AniList</string>
     <string name="kai_library_empty_anilist_not_auth_subtitle">Conecta AniList en Ajustes → Seguimiento para ver aquí tu lista.</string>
+
+    <!-- Video en el almacenamiento en vez de la memoria -->
+    <string name="kai_storage_buffer">Usar el almacenamiento en vez de la RAM</string>
+    <string name="kai_storage_buffer_sub">Solo unos 10 segundos de video quedan en la RAM. Lo demás espera en el almacenamiento de la TV y se borra solo al salir del video. Si queda poco espacio libre, usa la RAM como antes.</string>
 </resources>

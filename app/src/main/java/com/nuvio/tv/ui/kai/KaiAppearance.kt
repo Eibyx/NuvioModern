@@ -39,6 +39,16 @@ enum class KaiThemeMode {
     BY_TIME
 }
 
+/** How big the texts of the app are. The subtitles have their own size. */
+enum class KaiTextSize(val scale: Float) {
+    SMALL(0.9f),
+    NORMAL(1f),
+    BIG(1.12f),
+    BIGGER(1.25f);
+
+    fun next(): KaiTextSize = entries[(ordinal + 1) % entries.size]
+}
+
 /** Which titles Home shows. The top menu switches it. */
 enum class KaiHomeSection { ALL, MOVIES, SERIES, ANIME }
 
@@ -56,6 +66,11 @@ object KaiAppearance {
     private const val KEY_BIG_CARDS = "big_cards"
     private const val KEY_INTRO = "intro"
     private const val KEY_OWN_FONT = "own_font"
+    private const val KEY_TEXT_SIZE = "text_size"
+
+    // Past these a line no longer fits where the screens draw it.
+    private const val MAX_TV_TEXT_SCALE = 1.15f
+    private const val MAX_TEXT_SCALE = 1.3f
 
     private var prefs: SharedPreferences? = null
 
@@ -91,6 +106,9 @@ object KaiAppearance {
     var ownFont by mutableStateOf<String?>(null)
         private set
 
+    var textSize by mutableStateOf(KaiTextSize.NORMAL)
+        private set
+
     var homeSection by mutableStateOf(KaiHomeSection.ALL)
 
     fun init(context: Context) {
@@ -110,6 +128,9 @@ object KaiAppearance {
         growingCards = store.getBoolean(KEY_BIG_CARDS, true)
         intro = store.getBoolean(KEY_INTRO, true)
         ownFont = store.getString(KEY_OWN_FONT, null)
+        textSize = store.getString(KEY_TEXT_SIZE, null)
+            ?.let { name -> KaiTextSize.entries.firstOrNull { it.name == name } }
+            ?: KaiTextSize.NORMAL
     }
 
     /** Looks at the clock again, for [KaiThemeMode.BY_TIME]. Nothing watches it in the background. */
@@ -151,6 +172,15 @@ object KaiAppearance {
         ownFont = family
         prefs?.edit()?.apply { if (family == null) remove(KEY_OWN_FONT) else putString(KEY_OWN_FONT, family) }?.apply()
     }
+
+    fun chooseTextSize(value: KaiTextSize) {
+        textSize = value
+        prefs?.edit()?.putString(KEY_TEXT_SIZE, value.name)?.apply()
+    }
+
+    /** The scale of the texts: the one set on the TV, up to what fits, by the one chosen in the app. */
+    internal fun textScale(tvScale: Float, size: KaiTextSize): Float =
+        (tvScale.coerceAtMost(MAX_TV_TEXT_SCALE) * size.scale).coerceAtMost(MAX_TEXT_SCALE)
 
     fun chooseIntro(value: Boolean) {
         intro = value

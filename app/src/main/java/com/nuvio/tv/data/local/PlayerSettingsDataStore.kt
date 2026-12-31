@@ -421,6 +421,9 @@ data class PlayerSettings(
     /** When true, target buffer slider max is raised to 2GB regardless of device memory. */
     val allowLargeTargetBuffer: Boolean = DEFAULT_ALLOW_LARGE_TARGET_BUFFER,
     val vodCacheEnabled: Boolean = DEFAULT_VOD_CACHE_ENABLED,
+    /** Kai: the video ahead waits in storage and memory holds only its next seconds. */
+    val readAheadEnabled: Boolean = DEFAULT_READ_AHEAD_ENABLED,
+    val seekThumbnailsEnabled: Boolean = true,
     val vodCacheSizeMode: VodCacheSizeMode = DEFAULT_VOD_CACHE_SIZE_MODE,
     val vodCacheSizeMb: Int = DEFAULT_VOD_CACHE_SIZE_MB,
     val useParallelConnections: Boolean = DEFAULT_USE_PARALLEL_CONNECTIONS,
@@ -501,6 +504,7 @@ data class PlayerSettings(
         const val DEFAULT_ALLOW_LARGE_TARGET_BUFFER = false
         const val LARGE_TARGET_BUFFER_MAX_MB = 2048
         const val DEFAULT_VOD_CACHE_ENABLED = false
+        const val DEFAULT_READ_AHEAD_ENABLED = true
         const val DEFAULT_VOD_CACHE_SIZE_MB = 500
         const val MIN_VOD_CACHE_SIZE_MB = 100
         const val MAX_VOD_CACHE_SIZE_MB = 65_536
@@ -767,6 +771,8 @@ class PlayerSettingsDataStore @Inject constructor(
 
     // Network Keys
     private val vodCacheEnabledKey = booleanPreferencesKey("vod_cache_enabled")
+    private val readAheadEnabledKey = booleanPreferencesKey("read_ahead_enabled")
+    private val seekThumbnailsEnabledKey = booleanPreferencesKey("seek_thumbnails_enabled")
     private val vodCacheSizeModeKey = stringPreferencesKey("vod_cache_size_mode")
     private val vodCacheSizeMbKey = intPreferencesKey("vod_cache_size_mb")
     private val useParallelConnectionsKey = booleanPreferencesKey("use_parallel_connections")
@@ -1225,6 +1231,8 @@ class PlayerSettingsDataStore @Inject constructor(
                 externalPlayerSendSkipSegments = prefs[externalPlayerSendSkipSegmentsKey] ?: false,
                 subtitleOrganizationMode = parseSubtitleOrganizationMode(prefs[subtitleOrganizationModeKey]),
                 vodCacheEnabled = prefs[vodCacheEnabledKey] ?: PlayerSettings.DEFAULT_VOD_CACHE_ENABLED,
+                readAheadEnabled = prefs[readAheadEnabledKey] ?: PlayerSettings.DEFAULT_READ_AHEAD_ENABLED,
+                seekThumbnailsEnabled = prefs[seekThumbnailsEnabledKey] ?: true,
                 vodCacheSizeMode = prefs[vodCacheSizeModeKey]?.let {
                     runCatching { VodCacheSizeMode.valueOf(it) }.getOrDefault(PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MODE)
                 } ?: PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MODE,
@@ -2118,6 +2126,7 @@ class PlayerSettingsDataStore @Inject constructor(
             // VOD cache is grouped with the playback buffer section in the UI
             // (both extend seek-back smoothness), so reset its values here too.
             prefs[vodCacheEnabledKey] = PlayerSettings.DEFAULT_VOD_CACHE_ENABLED
+            prefs[readAheadEnabledKey] = PlayerSettings.DEFAULT_READ_AHEAD_ENABLED
             prefs[vodCacheSizeModeKey] = PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MODE.name
             prefs[vodCacheSizeMbKey] = PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MB
         }
@@ -2139,6 +2148,8 @@ class PlayerSettingsDataStore @Inject constructor(
             if (enabled) prefs[backBufferDurationMsKey] = 0
         }
     }
+    suspend fun setSeekThumbnailsEnabled(enabled: Boolean) { store().edit { it[seekThumbnailsEnabledKey] = enabled } }
+    suspend fun setReadAheadEnabled(enabled: Boolean) { store().edit { it[readAheadEnabledKey] = enabled } }
     suspend fun setVodCacheSizeMode(mode: VodCacheSizeMode) { store().edit { it[vodCacheSizeModeKey] = mode.name } }
     suspend fun setVodCacheSizeMb(mb: Int) { store().edit { it[vodCacheSizeMbKey] = mb.coerceIn(PlayerSettings.MIN_VOD_CACHE_SIZE_MB, PlayerSettings.MAX_VOD_CACHE_SIZE_MB) } }
     suspend fun setUseParallelConnections(enabled: Boolean) { store().edit { it[useParallelConnectionsKey] = enabled } }

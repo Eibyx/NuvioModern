@@ -1437,6 +1437,7 @@ internal fun MetaDetailsContent(
     var showRatingDialog by rememberSaveable(meta.id) { mutableStateOf(false) }
     val titleRatingMedia = remember(meta) { meta.ratingReference() }
     val titleRatingState = ratingStateOverride ?: rememberRatingState(titleRatingMedia).value
+    val titleRelease = if (ratingStateOverride == null) rememberTitleRelease(meta) else null
     var showSynopsisOverlay by rememberSaveable(meta.id) { mutableStateOf(false) }
     var showRandomEpisodeOverlay by rememberSaveable(meta.id) { mutableStateOf(false) }
     var randomEpisodePlaybackPending by rememberSaveable(meta.id) { mutableStateOf(false) }
@@ -2221,6 +2222,7 @@ internal fun MetaDetailsContent(
                         sites = sites,
                         sitesPending = isMdbListRatingsActive && mdbListRatings == null,
                         onChooseArtwork = onChooseArtwork,
+                        release = titleRelease,
                         trailerAvailable = trailerButtonEnabled && !trailerUrl.isNullOrBlank(),
                         onTrailerClick = onTrailerButtonClick,
                         showRandomEpisodeButton = showRandomEpisodeButton,

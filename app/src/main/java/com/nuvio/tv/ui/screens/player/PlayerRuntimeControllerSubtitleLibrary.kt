@@ -99,6 +99,13 @@ internal fun PlayerRuntimeController.librarySubtitleLocalPath(subtitle: Subtitle
     return subtitleLibraryState.prepared[subtitle.id]?.file?.takeIf { it.isFile }?.absolutePath
 }
 
+/** The file behind the address of a folder subtitle; null for any other address. */
+internal fun PlayerRuntimeController.librarySubtitleFile(url: String): java.io.File? {
+    if (!url.startsWith("file:", ignoreCase = true)) return null
+    val id = subtitleLibraryState.subtitles.firstOrNull { it.url == url }?.id ?: return null
+    return subtitleLibraryState.prepared[id]?.file?.takeIf { it.isFile }
+}
+
 private fun PlayerRuntimeController.librarySearchKey(): String? {
     if (subtitleLibrary == null) return null
     val id = currentVideoId ?: videoId ?: contentId ?: return null
