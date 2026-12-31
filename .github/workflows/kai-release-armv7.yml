@@ -100,7 +100,7 @@ jobs:
             --tests 'com.nuvio.tv.ui.screens.player.LibraryFontRegistryTest' \
             --tests 'com.nuvio.tv.ui.screens.player.LibassExternalSubtitleTest' --tests 'com.nuvio.tv.ui.screens.player.AddonSubtitleAttachTest' --tests 'com.nuvio.tv.ui.screens.player.SubtitleChoiceAcrossRebuildTest' \
             --tests 'com.nuvio.tv.ui.screens.player.RedirectPinningDataSourceTest' --tests 'com.nuvio.tv.ui.screens.player.ChapterSkipIntervalsTest' --tests 'com.nuvio.tv.ui.screens.player.VodReadAheadTest' \
-            --tests 'com.nuvio.tv.ui.screens.player.SeekThumbnailsTest' --tests 'com.nuvio.tv.core.player.StorageRamLoadControlTest' \
+            --tests 'com.nuvio.tv.ui.screens.player.SeekThumbnailsTest' --tests 'com.nuvio.tv.ui.screens.player.PlayerOpensTest' --tests 'com.nuvio.tv.core.player.StorageRamLoadControlTest' \
             --tests 'com.nuvio.tv.data.local.ProfileDataStoreFactoryStartupIoTest' --tests 'com.nuvio.tv.ui.screens.home.HomeCatalogPrefetcherTest' --tests 'com.nuvio.tv.data.repository.SharedRequestsTest' \
             --tests 'com.nuvio.tv.core.calendar.ReleaseRemindersTest' --tests 'com.nuvio.tv.ui.kai.TextSizeTest' \
             --tests 'com.nuvio.tv.ui.screens.player.MpvLowEndTuningTest' --tests 'com.nuvio.tv.ui.screens.player.MpvPictureShapeTest' \
@@ -187,6 +187,7 @@ jobs:
             cat > notes.md <<NOTES
           Nuvio Modern — NuvioTV Lite con el diseño nuevo y las funciones de Kai. Solo armeabi-v7a (Android 7+). Antes se llamaba NuvioLiteKai 2: para Android es otra app, se instala aparte y hay que volver a entrar con la cuenta de Nuvio.
 
+          - Arreglado: en la 3.2.0 la app se cerraba al elegir cualquier stream.
           - El video se guarda por delante en el almacenamiento de la TV y en la RAM quedan solo unos 10 segundos: menos memoria usada y menos cortes. Se borra al terminar y siempre deja espacio libre. Si la TV está casi llena, funciona como antes. Se apaga en Ajustes, Reproducción.
           - Miniaturas al adelantar: al dejar presionada la flecha ves la imagen del momento al que vas. Funciona con ExoPlayer; si queda poca memoria no salen. Se apagan en Ajustes, Reproducción.
           - Si el video se queda cargando con todo ya descargado, el reproductor se vuelve a abrir solo en el mismo segundo.

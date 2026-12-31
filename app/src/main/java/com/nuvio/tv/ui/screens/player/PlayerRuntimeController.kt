@@ -411,6 +411,14 @@ class PlayerRuntimeController(
         }
     }
 
+    internal fun consumePendingExitReason() {
+        _uiState.update { it.copy(pendingExitReason = null) }
+    }
+
+    internal val _playbackTimeline = MutableStateFlow(PlaybackTimelineState())
+    val playbackTimeline: StateFlow<PlaybackTimelineState> = _playbackTimeline.asStateFlow()
+
+    // After the timeline: this scope runs at once, while the controller is still being built.
     init {
         scope.launch {
             _uiState
@@ -419,13 +427,6 @@ class PlayerRuntimeController(
                 .collect { seekThumbnails.want(it, playbackTimeline.value.duration) }
         }
     }
-
-    internal fun consumePendingExitReason() {
-        _uiState.update { it.copy(pendingExitReason = null) }
-    }
-
-    internal val _playbackTimeline = MutableStateFlow(PlaybackTimelineState())
-    val playbackTimeline: StateFlow<PlaybackTimelineState> = _playbackTimeline.asStateFlow()
 
     internal val liveWatchClock = LivePlaybackWatchClock()
     internal var livePlaybackLatched: Boolean = false
