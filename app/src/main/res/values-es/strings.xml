@@ -1284,7 +1284,7 @@
     <string name="debrid_subtitle">Conecta cuentas para acceso a enlaces y biblioteca</string>
     <string name="debrid_experimental_notice">Estas integraciones son experimentales y pueden mantenerse, cambiarse o eliminarse más adelante.</string>
     <string name="debrid_cloud_library">Biblioteca en la nube</string>
-    <string name="debrid_cloud_library_description">Explora y reproduce archivos que ya están en tus cuentas conectadas.</string>
+    <string name="debrid_cloud_library_description">Muestra lo que ya tienes guardado en TorBox o Premiumize: en Biblioteca, en Buscar y como la primera fuente de cada episodio o película.</string>
     <string name="debrid_enable_title">Resolver enlaces reproducibles</string>
     <string name="debrid_enable_subtitle">Solicita enlaces reproducibles a un servicio conectado cuando un resultado lo necesite. Esto puede añadir el elemento a ese servicio.</string>
     <string name="debrid_resolve_with">Resolver con</string>

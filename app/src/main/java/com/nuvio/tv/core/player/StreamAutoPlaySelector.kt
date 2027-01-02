@@ -42,7 +42,7 @@ object StreamAutoPlaySelector {
         // External URL streams (e.g. error pages, web links) are not playable,
         // except nuvio:// links, which open a page inside Nuvio.
         if (stream.isExternal()) return stream.externalUrl?.startsWith("nuvio://", ignoreCase = true) == true
-        if (stream.serverTarget != null) return true
+        if (stream.serverTarget != null) return !stream.serverTarget.guessed
         // Streams with a direct URL are always playable regardless of debrid cache status.
         if (stream.getStreamUrl() != null) return true
         when (stream.debridCacheStatus?.state) {
@@ -67,7 +67,8 @@ object StreamAutoPlaySelector {
      */
     fun selectBingeGroupMatch(streams: List<Stream>, targetBingeGroup: String): Stream? {
         if (targetBingeGroup.isBlank()) return null
-        val playableStreams = streams.filter { !it.isExternal() && isPlayable(it) }
+        // A file the user chose by its similar name goes on with the next one of the same torrent.
+        val playableStreams = streams.filter { !it.isExternal() && (isPlayable(it) || it.serverTarget?.guessed == true) }
         if (playableStreams.isEmpty()) return null
 
         val exact = playableStreams.firstOrNull { it.behaviorHints?.bingeGroup == targetBingeGroup }

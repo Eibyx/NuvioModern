@@ -83,7 +83,7 @@ Entra con tu cuenta de Nuvio y aparecen tus perfiles, tus complementos, tu bibli
 - **Seguimiento:** AniList, Trakt, Simkl y MDBList.
 - **Nubes:** Google Drive, TeraBox y WebDAV, que también sirve para una carpeta de tu celular.
 - **Servidores:** Plex, Jellyfin y Emby.
-- **Servicios debrid:** TorBox, Real-Debrid y Premiumize.
+- **Servicios debrid:** TorBox, Real-Debrid y Premiumize. Lo que guardas en **TorBox** sale como la primera fuente de cada episodio, y el botón **Mi TorBox** lo abre todo.
 - **Usenet** con tu propio proveedor ([cómo se configura](docs/BUILT_IN_USENET.md)).
 - **Pegar un enlace** y verlo, desde el celular o con el teclado de la TV.
 
@@ -110,7 +110,7 @@ Cada versión trae un archivo `SHA256SUMS.txt` para comprobar que el APK está c
 Necesitas JDK 17 o superior y el SDK de Android. Copia `local.example.properties` como `local.properties` y pon tus propias claves: el repositorio no incluye ninguna.
 
 ```bash
-./gradlew :app:assembleLiteRelease -PkaiEdition=2 -PkaiVersionName=3.2.1 -PkaiVersionCode=21
+./gradlew :app:assembleLiteRelease -PkaiEdition=2 -PkaiVersionName=3.3.0 -PkaiVersionCode=22
 ```
 
 Las versiones publicadas salen de [este flujo de GitHub Actions](.github/workflows/kai-release-armv7.yml), que pasa las pruebas, compila, firma y revisa el APK.

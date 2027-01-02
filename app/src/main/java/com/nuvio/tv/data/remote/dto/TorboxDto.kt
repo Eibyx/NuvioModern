@@ -54,7 +54,9 @@ data class TorboxCloudItemDto(
     @Json(name = "download_progress") val downloadProgress: Double? = null,
     @Json(name = "size") val size: Long? = null,
     @Json(name = "total_size") val totalSize: Long? = null,
-    @Json(name = "files") val files: List<TorboxCloudFileDto>? = null
+    @Json(name = "files") val files: List<TorboxCloudFileDto>? = null,
+    @Json(name = "download_finished") val downloadFinished: Boolean? = null,
+    @Json(name = "download_present") val downloadPresent: Boolean? = null
 )
 
 data class TorboxCloudFileDto(

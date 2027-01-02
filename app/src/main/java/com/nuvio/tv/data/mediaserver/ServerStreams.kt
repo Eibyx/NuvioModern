@@ -2,6 +2,7 @@ package com.nuvio.tv.data.mediaserver
 
 import com.nuvio.tv.core.debrid.DebridStreamFormatter
 import com.nuvio.tv.core.cloudstorage.CloudStreams
+import com.nuvio.tv.core.cloudstorage.DebridLibraryStreams
 import com.nuvio.tv.domain.model.DebridSettings
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamBehaviorHints
@@ -23,7 +24,9 @@ class ServerStreams @Inject constructor(
     /** Names and describes results with the stream templates when [DebridSettings.formatServerResults] is on. */
     private val formatter: DebridStreamFormatter? = null,
     /** NuvioLiteKai cloud storage accounts; their sources are listed after the media servers'. */
-    private val cloudStreams: CloudStreams? = null
+    private val cloudStreams: CloudStreams? = null,
+    /** What the user keeps in TorBox; its sources go first. */
+    private val library: DebridLibraryStreams? = null
 ) {
     val revision: Int
         get() = repository.uiState.value.revision * 31 + (cloudStreams?.revision ?: 0)
@@ -52,7 +55,8 @@ class ServerStreams @Inject constructor(
             return listOf(source(connection, preferred = true) { candidates(ref, templates) })
         }
         // Cloud storage accounts (Google Drive, TeraBox): empty when none is connected; also offered with no server.
-        val cloud = cloudSources(type, videoId, season, episode)
+        val cloud = library?.sources(type, videoId, season, episode, forceRefresh, debridSettings).orEmpty() +
+            cloudSources(type, videoId, season, episode)
         val connections = repository.enabledConnections().ifEmpty { return cloud }
         val request = matcher.request(type, videoId, season, episode) ?: return cloud
         return connections

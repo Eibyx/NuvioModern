@@ -107,6 +107,7 @@ class StreamScreenViewModel @Inject constructor(
     private val usenetSourceSettings: com.nuvio.tv.core.usenet.UsenetSourceSettings,
     private val serverStreams: ServerStreams,
     private val serverPlayback: ServerPlayback,
+    private val debridLibrary: com.nuvio.tv.core.cloudstorage.DebridLibraryStreams,
     private val subtitleLibrary: com.nuvio.tv.core.subtitlelibrary.SubtitleLibraryService,
     party: com.nuvio.tv.core.party.PartyRepository,
     profileManager: com.nuvio.tv.core.profile.ProfileManager,
@@ -1681,6 +1682,24 @@ class StreamScreenViewModel @Inject constructor(
         return playbackInfo
     }
 
+    /** "Mi TorBox" when there is an account; the button that opens it is not shown without one. */
+    val libraryLabel: String? get() = debridLibrary.takeIf { it.isConnected }?.label()
+
+    /** Everything kept in TorBox, for the page of its button. Null when it could not be read. */
+    internal suspend fun libraryShelves(): List<com.nuvio.tv.core.cloudstorage.LibraryShelf>? = try {
+        debridLibrary.browse(contentType, videoId, season, episode)
+    } catch (stop: CancellationException) {
+        throw stop
+    } catch (error: Exception) {
+        Log.w(TAG, "The TorBox list could not be read: ${error.javaClass.simpleName}")
+        null
+    }
+
+    internal fun libraryStream(
+        item: com.nuvio.tv.core.cloud.CloudLibraryItem,
+        file: com.nuvio.tv.core.cloud.CloudLibraryFile
+    ): Stream = debridLibrary.streamOf(item, file)
+
     private suspend fun prepareServerStream(stream: Stream, target: ServerPlaybackTarget): StreamPlaybackInfo? {
         val session = try {
             serverPlayback.prepare(target)
@@ -1699,7 +1718,8 @@ class StreamScreenViewModel @Inject constructor(
         val playbackInfo = getStreamForPlayback(stream).copy(
             url = session.url,
             headers = session.headers.takeIf { it.isNotEmpty() },
-            isServerStream = true
+            // A file of the user's TorBox is a plain link: any player opens it.
+            isServerStream = serverPlayback.isServerSource(session.url)
         )
         StreamSidecarSubtitles.set(session.url, session.subtitles + stream.subtitles)
         return playbackInfo

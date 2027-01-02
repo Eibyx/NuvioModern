@@ -1402,7 +1402,7 @@
     <string name="debrid_subtitle">Connect accounts for links and library access</string>
     <string name="debrid_experimental_notice">These integrations are experimental and may be kept, changed, or removed later.</string>
     <string name="debrid_cloud_library">Cloud library</string>
-    <string name="debrid_cloud_library_description">Browse and play files already in your connected accounts.</string>
+    <string name="debrid_cloud_library_description">Shows what you already keep in TorBox or Premiumize: in Library, in Search and as the first source of each episode or movie.</string>
     <string name="debrid_enable_title">Resolve playable links</string>
     <string name="debrid_enable_subtitle">Ask a connected service for playable links when a result needs it. This may add the item to that service.</string>
     <string name="debrid_resolve_with">Resolve with</string>

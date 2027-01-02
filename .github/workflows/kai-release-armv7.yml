@@ -187,6 +187,9 @@ jobs:
             cat > notes.md <<NOTES
           Nuvio Modern — NuvioTV Lite con el diseño nuevo y las funciones de Kai. Solo armeabi-v7a (Android 7+). Antes se llamaba NuvioLiteKai 2: para Android es otra app, se instala aparte y hay que volver a entrar con la cuenta de Nuvio.
 
+          - Tu TorBox sale como la primera fuente de cada episodio o película: la app busca en tus torrents, tus descargas web y tu Usenet por el nombre del archivo, aunque ningún complemento lo encuentre. Si el nombre solo se parece, lo avisa y no lo reproduce sola.
+          - Botón «Mi TorBox» en la pantalla de streams: abre todo lo que tienes guardado, con lo más parecido arriba, para elegir el archivo a mano.
+          - Lo que acabas de añadir a TorBox aparece al momento. Antes la lista podía llegar con atraso.
           - Arreglado: en la 3.2.0 la app se cerraba al elegir cualquier stream.
           - El video se guarda por delante en el almacenamiento de la TV y en la RAM quedan solo unos 10 segundos: menos memoria usada y menos cortes. Se borra al terminar y siempre deja espacio libre. Si la TV está casi llena, funciona como antes. Se apaga en Ajustes, Reproducción.
           - Miniaturas al adelantar: al dejar presionada la flecha ves la imagen del momento al que vas. Funciona con ExoPlayer; si queda poca memoria no salen. Se apagan en Ajustes, Reproducción.

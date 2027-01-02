@@ -61,17 +61,23 @@ interface TorboxApi {
 
     @GET("v1/api/torrents/mylist")
     suspend fun listCloudTorrents(
-        @Header("Authorization") authorization: String
+        @Header("Authorization") authorization: String,
+        // Without it TorBox may answer with a list it kept, without what was just added.
+        @Query("bypass_cache") bypassCache: Boolean = true
     ): Response<TorboxEnvelopeDto<List<TorboxCloudItemDto>>>
 
     @GET("v1/api/usenet/mylist")
     suspend fun listCloudUsenet(
-        @Header("Authorization") authorization: String
+        @Header("Authorization") authorization: String,
+        // Without it TorBox may answer with a list it kept, without what was just added.
+        @Query("bypass_cache") bypassCache: Boolean = true
     ): Response<TorboxEnvelopeDto<List<TorboxCloudItemDto>>>
 
     @GET("v1/api/webdl/mylist")
     suspend fun listCloudWebDownloads(
-        @Header("Authorization") authorization: String
+        @Header("Authorization") authorization: String,
+        // Without it TorBox may answer with a list it kept, without what was just added.
+        @Query("bypass_cache") bypassCache: Boolean = true
     ): Response<TorboxEnvelopeDto<List<TorboxCloudItemDto>>>
 
     @GET("v1/api/torrents/requestdl")

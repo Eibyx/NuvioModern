@@ -63,7 +63,7 @@ fun rememberStreamAdvice(streams: List<Stream>, runtimeMinutes: Int?): KaiStream
         delay(120)
         value = withContext(Dispatchers.Default) {
             val limits = TvLimits.of(context)
-            KaiStreamAdvice(limits, limits.best(streams, runtimeMinutes))
+            KaiStreamAdvice(limits, limits.best(streams.filterNot { it.serverTarget?.guessed == true }, runtimeMinutes))
         }
     }
     return advice

@@ -43,6 +43,10 @@ internal object CloudReleaseParser {
     private val codecToken = Regex("""(?i)(?<![0-9a-z])(x\.?26[45]|h\.?26[45]|hevc|avc|av1|vp9|xvid|divx)(?![0-9a-z])""")
     private val audioToken = Regex("""(?i)(?<![0-9a-z])(aac|flac|opus|ac3|eac3|e-ac-3|dd\+?|ddp|truehd|dts(?:-hd)?|mp3|atmos|dual[ .-]?audio)(?![a-z])""")
     private val sourceToken = Regex("""(?i)(?<![0-9a-z])(bd(?:rip|remux)?|blu-?ray|web-?dl|web-?rip|webrip|web|hdtv|dvd(?:rip)?|remux|tv)(?![0-9a-z])""")
+    /** `[01]`, `[01v2]`, `[12 END]`: an episode alone in its square brackets. */
+    private val bracketEpisode = Regex("""(?i)(\d{1,3})(?:v\d)?(?:\s*(?:end|fin))?""")
+    /** `03 - The Third One` or `03. The Third One`, in the folder of its show. */
+    private val leadingEpisode = Regex("""^(\d{1,3})(?:v\d)?(?:\s*[-–]\s*|[.)]\s+)(?=\p{L})""", RegexOption.IGNORE_CASE)
     private val checksum = Regex("""(?i)^[0-9a-f]{8}$""")
     private val version = Regex("""(?i)(?<=\d)v\d\b""")
 
@@ -99,6 +103,7 @@ internal object CloudReleaseParser {
         }
 
         val tags = StringBuilder()
+        val squareTags = mutableListOf<String>()
         var year: Int? = null
         text = bracketed.replace(text) { match ->
             val inner = match.groupValues[1]
@@ -107,6 +112,7 @@ internal object CloudReleaseParser {
                 year = innerYear
             } else {
                 tags.append(' ').append(inner)
+                if (match.value.first() !in "(") squareTags += inner.trim()
             }
             " "
         }
@@ -195,6 +201,25 @@ internal object CloudReleaseParser {
             }
         }
         if (episode == null) {
+            // `[VCB-Studio] Title [01][1080p]` and `[Group][Title][01][1080p]`.
+            squareTags.firstNotNullOfOrNull { bracketEpisode.matchEntire(it)?.groupValues?.get(1)?.toInt()?.takeIf { value -> value !in heights } }
+                ?.let { value ->
+                    episode = value
+                    if (group != null && text.none { it.isLetterOrDigit() }) {
+                        squareTags.firstOrNull { tag -> tag.count { it.isLetter() } > 1 && !tag.looksTechnical() }?.let {
+                            text = it.replace('_', ' ')
+                            titleEnd = text.length
+                        }
+                    }
+                }
+        }
+        if (episode == null && folderNames.any { it.isNotBlank() }) {
+            leadingEpisode.find(text)?.let { match ->
+                episode = match.groupValues[1].toInt()
+                titleEnd = 0
+            }
+        }
+        if (episode == null) {
             // `Title 01 BD`: the first standalone number after at least one title word.
             bareNumber.findAll(text).firstOrNull { match ->
                 val value = match.groupValues[1]
@@ -259,6 +284,20 @@ internal object CloudReleaseParser {
         )
     }
 
+    private val seasonRange = Regex(
+        """(?i)(?<![a-z0-9])(?:s|seasons?|temporadas?)\s*\d{1,2}(?:\s*(?:[-–~+&,]|to|a|al|y)\s*(?:s|seasons?|temporadas?)?\s*\d{1,2}(?![0-9a-z]))+"""
+    )
+    private val plusExtras = Regex(
+        """(?i)\s*(?:[+&,]|\by\b|\band\b)\s*(?:the\s+)?(?:ovas?|oads?|onas?|sps?|specials?|especial(?:es)?|extras?|movies?|pel[ií]culas?)(?![a-z])"""
+    )
+
+    /**
+     * A torrent's name as the folder of its files. `Show S01-S03 + OVA` says what the whole torrent
+     * has, not what each file is: each file's own name tells its season and whether it is a special.
+     */
+    fun wholeShowFolder(torrent: String): String =
+        torrent.replace('/', ' ').replace(seasonRange, " ").replace(plusExtras, " ").trim().ifBlank { torrent }
+
     /** `Season 2`, `S02`, `Temporada 2` or `2nd Season` in a folder name. */
     fun folderSeason(folder: String): Int? {
         val match = wordSeason.find(folder.replace('_', ' ').replace('.', ' ')) ?: return null
@@ -301,6 +340,8 @@ internal object CloudReleaseParser {
     private fun String.looksTechnical(): Boolean =
         resolutionToken.containsMatchIn(this) || dimensions.containsMatchIn(this) || codecToken.containsMatchIn(this) ||
             checksum.matches(trim())
+
+    private val heights = setOf(360, 480, 540, 576, 720)
 
     private fun Int.isYear(): Boolean = this in 1920..2049
 

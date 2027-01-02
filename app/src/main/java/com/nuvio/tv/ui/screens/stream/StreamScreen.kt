@@ -6,6 +6,7 @@ import com.nuvio.tv.core.util.formatRuntimeMinutes
 import com.nuvio.tv.core.util.tr
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -36,6 +37,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -139,6 +141,7 @@ fun StreamScreen(
     var restoreFocusedStream by rememberSaveable { mutableStateOf(false) }
     var pendingRestoreOnResume by rememberSaveable { mutableStateOf(false) }
     var showPasteLink by remember { mutableStateOf(false) }
+    var showLibrary by remember { mutableStateOf(false) }
     var showPlayerChoiceDialog by remember { mutableStateOf(false) }
     var pendingPlaybackInfo by remember { mutableStateOf<StreamPlaybackInfo?>(null) }
     var showP2pConsentDialog by remember { mutableStateOf(false) }
@@ -496,6 +499,8 @@ fun StreamScreen(
                         if (stream != null) playStream(stream)
                     },
                     onPasteLink = { showPasteLink = true },
+                    libraryLabel = viewModel.libraryLabel,
+                    onLibrary = { showLibrary = true },
                     startFocusRequester = startFocusRequester,
                     modifier = Modifier
                         .weight(1f)
@@ -536,6 +541,17 @@ fun StreamScreen(
                             }
                         },
                         onDismiss = { showPasteLink = false }
+                    )
+                }
+
+                if (showLibrary) {
+                    TorboxLibraryDialog(
+                        viewModel = viewModel,
+                        onPick = { stream ->
+                            showLibrary = false
+                            playStream(stream)
+                        },
+                        onDismiss = { showLibrary = false }
                     )
                 }
 
@@ -693,6 +709,9 @@ internal fun LeftContentSection(
     canResume: Boolean,
     onResume: () -> Unit,
     onPasteLink: () -> Unit,
+    /** Null without an account of TorBox. */
+    libraryLabel: String? = null,
+    onLibrary: () -> Unit = {},
     startFocusRequester: FocusRequester,
     modifier: Modifier = Modifier
 ) {
@@ -744,8 +763,10 @@ internal fun LeftContentSection(
                     modifier = Modifier.padding(top = if (heading != null) 4.dp else 13.dp).widthIn(max = 380.dp)
                 )
             }
-            Row(
+            // Three do not fit in one line next to the list: the last one goes under them.
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(top = 15.dp)
             ) {
                 if (resumeTime != null) {
@@ -767,6 +788,15 @@ internal fun LeftContentSection(
                     fontSize = 13.5.sp,
                     modifier = if (resumeTime == null) Modifier.focusRequester(startFocusRequester) else Modifier
                 )
+                if (libraryLabel != null) {
+                    KaiPill(
+                        text = libraryLabel,
+                        icon = Icons.Rounded.Cloud,
+                        onClick = onLibrary,
+                        height = 38.dp,
+                        fontSize = 13.5.sp
+                    )
+                }
             }
         }
     }

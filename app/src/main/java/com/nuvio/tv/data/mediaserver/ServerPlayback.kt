@@ -3,6 +3,7 @@ package com.nuvio.tv.data.mediaserver
 import android.os.SystemClock
 import android.util.Log
 import com.nuvio.tv.core.cloudstorage.CloudStreams
+import com.nuvio.tv.core.cloudstorage.DebridLibraryStreams
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -20,13 +21,16 @@ class ServerPlayback internal constructor(
     private val scope: CoroutineScope,
     /** NuvioArcKai cloud storage (Google Drive, TeraBox); its files play from a loopback server, not a media server. */
     private val cloud: CloudStreams? = null,
+    /** The user's TorBox: its files play from a plain link, like an add-on's. */
+    private val library: DebridLibraryStreams? = null,
     private val clock: () -> Long
 ) {
     @Inject
-    constructor(repository: ServerRepository, cloud: CloudStreams) : this(
+    constructor(repository: ServerRepository, cloud: CloudStreams, library: DebridLibraryStreams) : this(
         repository = repository,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         cloud = cloud,
+        library = library,
         clock = SystemClock::elapsedRealtime
     )
 
@@ -36,6 +40,7 @@ class ServerPlayback internal constructor(
     suspend fun prepare(target: ServerPlaybackTarget): ServerPlaybackSession {
         // Cloud files play straight from the loopback server: no media server session to open or report.
         if (cloud != null && cloud.isCloudTarget(target)) return cloud.prepare(target)
+        if (library != null && library.isLibraryTarget(target)) return library.prepare(target)
         val (provider, session, playback) = repository.call(target.item.connectionId) { provider, session ->
             Triple(provider, session, provider.preparePlayback(session, ServerPlaybackRequest(target, ServerPlayerCapabilities())))
         }

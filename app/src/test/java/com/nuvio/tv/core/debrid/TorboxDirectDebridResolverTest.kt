@@ -284,19 +284,22 @@ class TorboxDirectDebridResolverTest {
         }
 
         override suspend fun listCloudTorrents(
-            authorization: String
+            authorization: String,
+            bypassCache: Boolean
         ): Response<TorboxEnvelopeDto<List<TorboxCloudItemDto>>> {
             return Response.success(TorboxEnvelopeDto(success = true, data = emptyList()))
         }
 
         override suspend fun listCloudUsenet(
-            authorization: String
+            authorization: String,
+            bypassCache: Boolean
         ): Response<TorboxEnvelopeDto<List<TorboxCloudItemDto>>> {
             return Response.success(TorboxEnvelopeDto(success = true, data = emptyList()))
         }
 
         override suspend fun listCloudWebDownloads(
-            authorization: String
+            authorization: String,
+            bypassCache: Boolean
         ): Response<TorboxEnvelopeDto<List<TorboxCloudItemDto>>> {
             return Response.success(TorboxEnvelopeDto(success = true, data = emptyList()))
         }

@@ -112,7 +112,9 @@ private fun String.unescapeSegment(): String? {
 
 data class ServerPlaybackTarget(
     val item: ServerItemRef,
-    val mediaSourceId: String?
+    val mediaSourceId: String?,
+    /** Found by a similar name only: shown to choose from, never played without asking. */
+    val guessed: Boolean = false
 ) {
     fun key(): String = "${item.encode()}:${mediaSourceId.orEmpty()}"
 }

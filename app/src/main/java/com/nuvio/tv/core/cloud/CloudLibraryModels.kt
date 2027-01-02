@@ -16,7 +16,9 @@ data class CloudLibraryFile(
     val sizeBytes: Long? = null,
     val mimeType: String? = null,
     val playable: Boolean = true,
-    val playbackUrl: String? = null
+    val playbackUrl: String? = null,
+    /** The folders the file is in, inside its torrent. */
+    val folder: String? = null
 ) {
     val stableKey: String
         get() = id ?: name
@@ -31,7 +33,9 @@ data class CloudLibraryItem(
     val status: String? = null,
     val sizeBytes: Long? = null,
     val progressFraction: Float? = null,
-    val files: List<CloudLibraryFile> = emptyList()
+    val files: List<CloudLibraryFile> = emptyList(),
+    /** False while it downloads, and when the service no longer keeps it. */
+    val ready: Boolean = true
 ) {
     val stableKey: String
         get() = "$providerId:${type.name}:$id"

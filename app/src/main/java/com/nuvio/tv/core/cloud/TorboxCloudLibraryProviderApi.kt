@@ -9,6 +9,9 @@ import com.nuvio.tv.data.remote.dto.TorboxEnvelopeDto
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import retrofit2.Response
 
 @Singleton
@@ -17,13 +20,25 @@ class TorboxCloudLibraryProviderApi @Inject constructor(
 ) : CloudLibraryProviderApi {
     override val provider = DebridProviders.Torbox
 
-    override suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>> =
-        runCatching {
-            val authorization = "Bearer $apiKey"
-            val torrents = api.listCloudTorrents(authorization).itemsOrThrow(CloudLibraryItemType.Torrent)
-            val usenet = api.listCloudUsenet(authorization).itemsOrThrow(CloudLibraryItemType.Usenet)
-            val web = api.listCloudWebDownloads(authorization).itemsOrThrow(CloudLibraryItemType.WebDownload)
-            torrents + usenet + web
+    /** The three lists at the same time. One that fails does not hide the others. */
+    override suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>> = coroutineScope {
+        val authorization = "Bearer $apiKey"
+        val lists = listOf(
+            async { listOrError { api.listCloudTorrents(authorization).itemsOrThrow(CloudLibraryItemType.Torrent) } },
+            async { listOrError { api.listCloudUsenet(authorization).itemsOrThrow(CloudLibraryItemType.Usenet) } },
+            async { listOrError { api.listCloudWebDownloads(authorization).itemsOrThrow(CloudLibraryItemType.WebDownload) } }
+        ).awaitAll()
+        val read = lists.mapNotNull { it.getOrNull() }
+        if (read.isEmpty()) lists.first() else Result.success(read.flatten())
+    }
+
+    private suspend fun listOrError(read: suspend () -> List<CloudLibraryItem>): Result<List<CloudLibraryItem>> =
+        try {
+            Result.success(read())
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (error: Exception) {
+            Result.failure(error)
         }
 
     override suspend fun resolvePlayback(
@@ -113,7 +128,8 @@ fun TorboxCloudItemDto.toCloudLibraryItem(
         status = listOf(status, downloadState, state).firstNonBlank(),
         sizeBytes = size ?: totalSize ?: filesSize,
         progressFraction = listOfNotNull(progress, downloadProgress).firstOrNull()?.toProgressFraction(),
-        files = mappedFiles
+        files = mappedFiles,
+        ready = downloadFinished != false && downloadPresent != false
     )
 }
 
@@ -126,7 +142,8 @@ fun TorboxCloudFileDto.toCloudLibraryFile(parentName: String? = null): CloudLibr
         name = name,
         sizeBytes = size,
         mimeType = mime,
-        playable = fileId != null && isPlayableCloudFile(name = name, mimeType = mime)
+        playable = fileId != null && isPlayableCloudFile(name = name, mimeType = mime),
+        folder = this.name?.replace('\\', '/')?.trim('/')?.substringBeforeLast('/', "")?.takeIf { it.isNotBlank() }
     )
 }
 

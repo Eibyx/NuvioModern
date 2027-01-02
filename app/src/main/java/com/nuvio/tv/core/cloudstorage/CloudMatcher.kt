@@ -35,6 +35,8 @@ internal object CloudMatcher {
         files: List<CloudFile>,
         request: CloudMatchRequest,
         manualLinks: List<CloudManualLink> = emptyList(),
+        /** Also titles that begin the same, `Mushoku Tensei` for `Mushoku Tensei: Jobless Reincarnation`. */
+        similarTitles: Boolean = false,
         parse: (CloudFile) -> ParsedRelease = { file -> CloudReleaseParser.parse(file.name, file.folderNames()) },
     ): List<CloudMatch> {
         val linksByFile = manualLinks.associateBy { it.fileId }
@@ -54,12 +56,14 @@ internal object CloudMatcher {
             val release = parse(file)
             // Blu-ray extras (NCOP, NCED, PV, CM, menus, previews, trailers) are never the title.
             if (release.isExtra) return@mapNotNull null
-            val matchedAliases = matchingAliases(release, file, aliasKeys, includeFullTitle = !request.isSeries)
+            val matchedAliases = matchingAliases(release, file, aliasKeys, includeFullTitle = !request.isSeries, similarTitles)
             if (matchedAliases.isEmpty()) return@mapNotNull null
             val ok = if (request.isSeries) {
-                episodeMatches(release, request, matchedAliases)
+                episodeMatches(release, request, matchedAliases) && (!similarTitles || seriesYearFits(release, request))
             } else {
-                !release.isEpisode && yearMatches(release.year, request.year)
+                // A movie with only a similar name needs its year: that is all that tells them apart.
+                !release.isEpisode && yearMatches(release.year, request.year) &&
+                    (!similarTitles || (release.year != null && request.year != null))
             }
             if (ok) CloudMatch(file, release, manual = false) else null
         }.sortedWith(
@@ -74,6 +78,7 @@ internal object CloudMatcher {
         file: CloudFile,
         aliasKeys: List<Pair<TitleKey, CloudTitleAlias>>,
         includeFullTitle: Boolean,
+        similarTitles: Boolean,
     ): List<CloudTitleAlias> {
         val candidates = buildList {
             release.title.titleKey()?.let(::add)
@@ -84,7 +89,7 @@ internal object CloudMatcher {
                 CloudReleaseParser.parse(folder).title.titleKey()?.let(::add)
             }
         }
-        return aliasKeys.filter { (aliasKey, _) -> candidates.any { it.matches(aliasKey) } }.map { it.second }
+        return aliasKeys.filter { (aliasKey, _) -> candidates.any { it.matches(aliasKey) || (similarTitles && it.beginsLike(aliasKey)) } }.map { it.second }
     }
 
     private fun episodeMatches(
@@ -112,6 +117,13 @@ internal object CloudMatcher {
         return absolute != episode && covers(absolute)
     }
 
+    /** For a title that is only similar: an older show of the same name is another one (`Captain Tsubasa (1983)`). */
+    private fun seriesYearFits(release: ParsedRelease, request: CloudMatchRequest): Boolean {
+        val year = release.year ?: return true
+        val first = request.year ?: return true
+        return if (request.season == 1) kotlin.math.abs(year - first) <= 1 else year >= first - 1
+    }
+
     private fun yearMatches(fileYear: Int?, requestYear: Int?): Boolean =
         fileYear == null || requestYear == null || kotlin.math.abs(fileYear - requestYear) <= 1
 }
@@ -132,6 +144,14 @@ internal class TitleKey(val compact: String, val tokens: Set<String>) {
         val shared = tokens.intersect(other.tokens).size
         val union = tokens.union(other.tokens).size
         return shared.toDouble() / union >= 0.85
+    }
+
+    /** One is the beginning of the other, word by word. */
+    fun beginsLike(other: TitleKey): Boolean {
+        val (short, long) = if (tokens.size <= other.tokens.size) this to other else other to this
+        if (short.compact.length < 5) return false
+        val rest = long.tokens.iterator()
+        return short.tokens.all { rest.hasNext() && rest.next() == it }
     }
 }
 
