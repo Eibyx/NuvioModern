@@ -12,6 +12,7 @@ import com.nuvio.tv.core.cloudstorage.OkHttpCloudHttp
 import com.nuvio.tv.core.device.DeviceMemoryTier
 import com.nuvio.tv.core.profile.ProfileScopedCredentialStore
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
+import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.data.local.ProfileDataStore
 import com.nuvio.tv.domain.repository.MetaRepository
 import dagger.Module
@@ -75,11 +76,13 @@ object CloudStorageModule {
         repository: CloudStorageRepository,
         @CloudHttpClient client: OkHttpClient,
         metaRepository: MetaRepository,
-        tmdbMetadata: TmdbMetadataService
+        tmdbMetadata: TmdbMetadataService,
+        tmdb: TmdbService
     ): CloudStreams = CloudStreams(
         repository = repository,
         metaRepository = metaRepository,
         tmdbMetadata = tmdbMetadata,
+        tmdb = tmdb,
         aliases = CloudTitleAliases(OkHttpCloudHttp(client.newBuilder().followRedirects(true).build())),
         // Not started until a cloud file is played; stops after five idle minutes.
         server = LocalCloudStreamServer(

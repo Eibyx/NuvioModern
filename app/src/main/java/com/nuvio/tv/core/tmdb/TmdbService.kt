@@ -31,6 +31,8 @@ class TmdbService @Inject constructor(
     // Cache: TMDB ID -> IMDB ID (keyed by "$tmdbId:$mediaType")
     private val tmdbToImdbCache = lruCacheMap<String, String>(128)
 
+    private val namesCache = lruCacheMap<String, List<String>>(64)
+
     private val imdbToTmdbInFlight = ConcurrentHashMap<String, CompletableDeferred<Int?>>()
     private val tmdbToImdbInFlight = ConcurrentHashMap<String, CompletableDeferred<String?>>()
     
@@ -262,6 +264,7 @@ class TmdbService @Inject constructor(
      * Clear all caches
      */
     fun clearCache() {
+        namesCache.clear()
         imdbToTmdbCache.clear()
         tmdbToImdbCache.clear()
         imdbToTmdbInFlight.clear()
@@ -283,6 +286,38 @@ class TmdbService @Inject constructor(
         imdbToTmdbCache["$imdbId:movie"] ?: imdbToTmdbCache["$imdbId:tv"]
 
     fun apiKey(): String = TMDB_API_KEY
+
+    /**
+     * What the title is called in English, in Spanish and in its own language: a file is often named
+     * in another language than the one the catalogue shows. Empty when TMDB does not answer.
+     */
+    suspend fun names(tmdbId: Long?, imdbId: String?, mediaType: String): List<String> = withContext(Dispatchers.IO) {
+        val isMovie = normalizeMediaType(mediaType) == "movie"
+        val id = tmdbId?.toInt() ?: imdbId?.let { imdbToTmdb(it, mediaType) } ?: return@withContext emptyList<String>()
+        val cacheKey = "$id:$isMovie"
+        namesCache[cacheKey]?.let { return@withContext it }
+        try {
+            val (own, translations) = if (isMovie) {
+                val movie = tmdbApi.getMovieNames(id, TMDB_API_KEY).body() ?: return@withContext emptyList<String>()
+                listOf(movie.title, movie.originalTitle) to movie.translations
+            } else {
+                val show = tmdbApi.getTvNames(id, TMDB_API_KEY).body() ?: return@withContext emptyList<String>()
+                listOf(show.name, show.originalName) to show.translations
+            }
+            val translated = translations?.translations.orEmpty()
+                .filter { it.language == "en" || it.language == "es" }
+                .flatMap { listOf(it.data?.title, it.data?.name) }
+            (own + translated)
+                .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+                .distinct()
+                .also { namesCache[cacheKey] = it }
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (error: Exception) {
+            Log.w(TAG, "The other names of a title are unavailable: ${error.javaClass.simpleName}")
+            emptyList()
+        }
+    }
 
     /**
      * Fetches backdrop and poster URLs from TMDB for the given IMDB ID.

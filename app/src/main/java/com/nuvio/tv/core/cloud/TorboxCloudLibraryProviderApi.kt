@@ -12,6 +12,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.Response
 
 @Singleton
@@ -20,16 +24,59 @@ class TorboxCloudLibraryProviderApi @Inject constructor(
 ) : CloudLibraryProviderApi {
     override val provider = DebridProviders.Torbox
 
-    /** The three lists at the same time. One that fails does not hide the others. */
-    override suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>> = coroutineScope {
+    /** One that fails does not hide the others, and they do not hide it when they have nothing. */
+    override suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>> {
+        val lists = readLists(apiKey).map { it.second }
+        val items = lists.flatMap { it.getOrNull().orEmpty() }
+        if (items.isNotEmpty()) return Result.success(items)
+        // A list that the plan of the account does not include (403) has nothing, it did not fail.
+        val failure = lists.mapNotNull { it.exceptionOrNull() }.firstOrNull { (it as? CloudListException)?.code != NOT_IN_PLAN }
+        return when {
+            failure != null -> Result.failure(failure)
+            lists.any { it.isSuccess } -> Result.success(emptyList())
+            else -> lists.first()
+        }
+    }
+
+    override suspend fun check(apiKey: String): CloudLibraryCheck = coroutineScope {
+        val account = async {
+            try {
+                api.getUser("Bearer $apiKey").body()?.string()?.let { body ->
+                    Json.parseToJsonElement(body).jsonObject["data"]?.jsonObject?.get("email")?.jsonPrimitive?.contentOrNull
+                }?.let(::hiddenEmail)
+            } catch (stop: CancellationException) {
+                throw stop
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val lists = readLists(apiKey).map { (type, answer) ->
+            answer.fold(
+                onSuccess = { items ->
+                    CloudLibraryCheckList(type, total = items.size, ready = items.count { it.ready && it.playableFiles.isNotEmpty() })
+                },
+                onFailure = { error ->
+                    CloudLibraryCheckList(type, error = (error as? CloudListException)?.message ?: error.javaClass.simpleName)
+                }
+            )
+        }
+        CloudLibraryCheck(account.await(), lists)
+    }
+
+    /** The three lists at the same time. */
+    private suspend fun readLists(apiKey: String): List<Pair<CloudLibraryItemType, Result<List<CloudLibraryItem>>>> = coroutineScope {
         val authorization = "Bearer $apiKey"
-        val lists = listOf(
-            async { listOrError { api.listCloudTorrents(authorization).itemsOrThrow(CloudLibraryItemType.Torrent) } },
-            async { listOrError { api.listCloudUsenet(authorization).itemsOrThrow(CloudLibraryItemType.Usenet) } },
-            async { listOrError { api.listCloudWebDownloads(authorization).itemsOrThrow(CloudLibraryItemType.WebDownload) } }
-        ).awaitAll()
-        val read = lists.mapNotNull { it.getOrNull() }
-        if (read.isEmpty()) lists.first() else Result.success(read.flatten())
+        listOf(CloudLibraryItemType.Torrent, CloudLibraryItemType.WebDownload, CloudLibraryItemType.Usenet).map { type ->
+            async {
+                type to listOrError {
+                    when (type) {
+                        CloudLibraryItemType.WebDownload -> api.listCloudWebDownloads(authorization)
+                        CloudLibraryItemType.Usenet -> api.listCloudUsenet(authorization)
+                        else -> api.listCloudTorrents(authorization)
+                    }.itemsOrThrow(type)
+                }
+            }
+        }.awaitAll()
     }
 
     private suspend fun listOrError(read: suspend () -> List<CloudLibraryItem>): Result<List<CloudLibraryItem>> =
@@ -91,7 +138,7 @@ class TorboxCloudLibraryProviderApi @Inject constructor(
         type: CloudLibraryItemType
     ): List<CloudLibraryItem> {
         if (!isSuccessful || body()?.success == false) {
-            throw IllegalStateException(body()?.detail ?: body()?.error ?: errorBody()?.string().orEmpty().ifBlank { null })
+            throw CloudListException(code(), body()?.detail ?: body()?.error ?: errorBody()?.string()?.let(::detailOf))
         }
         return body()?.data.orEmpty().mapNotNull { dto ->
             dto.toCloudLibraryItem(
@@ -102,6 +149,14 @@ class TorboxCloudLibraryProviderApi @Inject constructor(
         }
     }
 }
+
+private const val NOT_IN_PLAN = 403
+
+/** TorBox explains every refusal in `detail`, written for the user. */
+private fun detailOf(body: String): String? = runCatching {
+    val answer = Json.parseToJsonElement(body).jsonObject
+    (answer["detail"]?.jsonPrimitive?.contentOrNull ?: answer["error"]?.jsonPrimitive?.contentOrNull)?.takeIf { it.isNotBlank() }
+}.getOrNull()
 
 fun TorboxCloudItemDto.toCloudLibraryItem(
     providerId: String,

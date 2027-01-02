@@ -115,6 +115,40 @@ class DebridLibraryStreamsTest {
     }
 
     @Test
+    fun `a file named in english is found when the catalogue is in spanish`() {
+        val name = "Avengers - Doomsday.mkv"
+        val mine = torrent(4, name, name, type = CloudLibraryItemType.WebDownload)
+        fun movie(vararg names: String) =
+            CloudMatchRequest(isSeries = false, contentIds = setOf("tt1"), aliases = names.map { CloudTitleAlias(it) }, year = 2026)
+        assertEquals(listOf(name), names(movie("Avengers: Doomsday"), mine))
+        assertEquals(listOf(name), names(movie("Vengadores: Doomsday", "Avengers: Doomsday"), mine))
+    }
+
+    @Test
+    fun `a short series in one video is offered for the user to check`() {
+        val one = torrent(1, "[EagleZora]_Hanamonogatari_[CE2D1B73]", "[EagleZora]_Hanamonogatari_[CE2D1B73].mkv")
+        val found = DebridLibraryStreams.find(listOf(one), series(1, 1, "Hanamonogatari")).single()
+        assertTrue(found.guessed)
+        // Not when the name belongs to another season, nor when the torrent has more videos.
+        val third = series(1, 1, "Monogatari").copy(aliases = listOf(CloudTitleAlias("Hanamonogatari", seasonHint = 3)))
+        assertTrue(names(third, one).isEmpty())
+        assertEquals(1, names(third.copy(season = 3), one).size)
+        val two = torrent(2, "Hanamonogatari", "Hanamonogatari/Hanamonogatari.mkv", "Hanamonogatari/Hanamonogatari Menu.mkv")
+        assertTrue(names(series(1, 1, "Hanamonogatari"), two).isEmpty())
+        // The movie of a long show is not each of its episodes.
+        assertTrue(names(series(1, 5, "One Piece"), torrent(3, "One Piece Movie", "One Piece Movie.mkv")).isEmpty())
+    }
+
+    @Test
+    fun `a whole show in one torrent is found by its short name`() {
+        val kenichi = torrent(1, "[TK] Kenichi (BD)", "[TK] Kenichi (BD)/[TK] Kenichi - 01 (BD).mkv", "[TK] Kenichi (BD)/[TK] Kenichi - 02 (BD).mkv")
+        assertEquals(listOf("[TK] Kenichi - 02 (BD).mkv"), names(series(1, 2, "KenIchi: The Mightiest Disciple"), kenichi))
+        // TorBox names some torrents after one of their files.
+        val zoids = torrent(2, "Zoids New Century Zero - s01e08.mkv", "Zoids/Zoids New Century Zero - s01e01.mkv", "Zoids/Zoids New Century Zero - s01e08.mkv")
+        assertEquals(listOf("Zoids New Century Zero - s01e01.mkv"), names(series(1, 1, "Zoids: New Century"), zoids))
+    }
+
+    @Test
     fun `without an account or with the library off there is nothing to ask`() {
         val mine = streams(null)
         assertTrue(mine.isConnected)

@@ -93,7 +93,7 @@ jobs:
       - name: Kai unit tests (AniList, cloud, subtitle folders, logs) and release build
         run: |
           ./gradlew :app:testLiteDebugUnitTest \
-            --tests 'com.nuvio.tv.data.anilist.*' --tests 'com.nuvio.tv.core.cloudstorage.*' \
+            --tests 'com.nuvio.tv.data.anilist.*' --tests 'com.nuvio.tv.core.cloudstorage.*' --tests 'com.nuvio.tv.core.cloud.*' \
             --tests 'com.nuvio.tv.core.subtitlelibrary.*' --tests 'com.nuvio.tv.core.logging.*' \
             --tests 'com.nuvio.tv.data.repository.KaiAniListCompletionHookTest' --tests 'com.nuvio.tv.data.repository.AddonManifestPlaceholderTest' \
             --tests 'com.nuvio.tv.ui.screens.home.HomeEnrichmentRepositoryBoundaryTest' --tests 'com.nuvio.tv.ui.screens.collection.FolderCalledOffFetchTest' \
@@ -187,6 +187,9 @@ jobs:
             cat > notes.md <<NOTES
           Nuvio Modern — NuvioTV Lite con el diseño nuevo y las funciones de Kai. Solo armeabi-v7a (Android 7+). Antes se llamaba NuvioLiteKai 2: para Android es otra app, se instala aparte y hay que volver a entrar con la cuenta de Nuvio.
 
+          - Arreglo de la 3.3.1: lo guardado en TorBox se encuentra aunque el catálogo tenga el título en otro idioma («Vengadores: Doomsday» y «Avengers - Doomsday.mkv»).
+          - Si «Mi TorBox» sale vacío, ahora dice qué cuenta está conectada y qué respondió TorBox en torrents, descargas web y Usenet. Antes, si una lista fallaba, parecía que no tenías nada.
+          - Arreglo de la 3.3.1: también salen las series cortas y OVA que vienen en un solo video sin número de episodio, con el aviso de revisar que sea ese.
           - Tu TorBox sale como la primera fuente de cada episodio o película: la app busca en tus torrents, tus descargas web y tu Usenet por el nombre del archivo, aunque ningún complemento lo encuentre. Si el nombre solo se parece, lo avisa y no lo reproduce sola.
           - Botón «Mi TorBox» en la pantalla de streams: abre todo lo que tienes guardado, con lo más parecido arriba, para elegir el archivo a mano.
           - Lo que acabas de añadir a TorBox aparece al momento. Antes la lista podía llegar con atraso.

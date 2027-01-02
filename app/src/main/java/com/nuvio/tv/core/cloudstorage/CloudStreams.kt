@@ -3,6 +3,7 @@ package com.nuvio.tv.core.cloudstorage
 import android.util.Log
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
+import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.core.tracking.parseTrackingExternalIds
 import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.data.mediaserver.ServerPlayMethod
@@ -17,6 +18,8 @@ import com.nuvio.tv.domain.model.StreamBehaviorHints
 import com.nuvio.tv.domain.model.Subtitle
 import com.nuvio.tv.domain.repository.MetaRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -33,6 +36,8 @@ class CloudStreams internal constructor(
     private val repository: CloudStorageRepository,
     private val metaRepository: MetaRepository,
     private val originalTitle: (tmdbId: String, type: ContentType) -> String?,
+    /** The title in the other languages a file may be named in. */
+    private val otherNames: suspend (tmdbId: Long?, imdbId: String?, type: String) -> List<String>,
     private val aliases: CloudTitleAliases,
     private val server: LocalCloudStreamServer
 ) {
@@ -40,12 +45,14 @@ class CloudStreams internal constructor(
         repository: CloudStorageRepository,
         metaRepository: MetaRepository,
         tmdbMetadata: TmdbMetadataService,
+        tmdb: TmdbService,
         aliases: CloudTitleAliases,
         server: LocalCloudStreamServer
     ) : this(
         repository = repository,
         metaRepository = metaRepository,
         originalTitle = { id, type -> tmdbMetadata.cachedOriginalTitle(id, type) },
+        otherNames = tmdb::names,
         aliases = aliases,
         server = server
     )
@@ -120,7 +127,11 @@ class CloudStreams internal constructor(
             meta?.name,
             ids.tmdb?.let { originalTitle(it.toString(), ContentType.fromString(type)) }
         )
-        val titleAliases = aliases.aliases("$type:$parentId", names, ids)
+        val titleAliases = coroutineScope {
+            val others = async { withTimeoutOrNull(NAMES_TIMEOUT_MS) { otherNames(ids.tmdb, ids.imdb, type) }.orEmpty() }
+            val known = aliases.aliases("$type:$parentId", names, ids)
+            (known + others.await().map { CloudTitleAlias(it) }).distinctBy { it.title.lowercase() to it.seasonHint }
+        }
         val perSeason = meta?.videos.orEmpty()
             .filter { (it.season ?: 0) > 0 && (it.episode ?: 0) > 0 }
             .groupingBy { it.season!! }
@@ -298,6 +309,7 @@ class CloudStreams internal constructor(
         private val DIGITS = Regex("\\d+")
         private val YEAR = Regex("""(19|20)\d{2}""")
         private const val META_TIMEOUT_MS = 8_000L
+        private const val NAMES_TIMEOUT_MS = 6_000L
         private const val SPEED_TEST_BYTES = 32L * 1024 * 1024
         private const val SPEED_TEST_MAX_MS = 15_000L
     }

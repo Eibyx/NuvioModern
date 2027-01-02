@@ -1695,6 +1695,14 @@ class StreamScreenViewModel @Inject constructor(
         null
     }
 
+    internal suspend fun libraryCheck(): com.nuvio.tv.core.cloud.CloudLibraryCheck? = try {
+        debridLibrary.check()
+    } catch (stop: CancellationException) {
+        throw stop
+    } catch (error: Exception) {
+        null
+    }
+
     internal fun libraryStream(
         item: com.nuvio.tv.core.cloud.CloudLibraryItem,
         file: com.nuvio.tv.core.cloud.CloudLibraryFile

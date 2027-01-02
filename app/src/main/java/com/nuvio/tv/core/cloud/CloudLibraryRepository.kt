@@ -53,7 +53,7 @@ class CloudLibraryRepository @Inject constructor(
                     onFailure = { error ->
                         CloudLibraryProviderState(
                             provider = credential.provider,
-                            errorMessage = error.message
+                            errorMessage = error.message ?: error.javaClass.simpleName
                         )
                     }
                 )
@@ -65,6 +65,12 @@ class CloudLibraryRepository @Inject constructor(
             isRefreshing = false,
             providers = providerStates
         )
+    }
+
+    /** Asks the first connected service what it has, to explain an empty list. */
+    suspend fun check(): CloudLibraryCheck? {
+        val credential = connectedCloudCredentials().firstOrNull() ?: return null
+        return providerApis.firstOrNull { it.provider.id == credential.provider.id }?.check(credential.apiKey)
     }
 
     suspend fun resolvePlayback(

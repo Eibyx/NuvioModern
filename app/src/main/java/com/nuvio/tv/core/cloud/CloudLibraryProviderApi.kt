@@ -7,6 +7,9 @@ interface CloudLibraryProviderApi {
 
     suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>>
 
+    /** Tells which account it is and what each list answers. Null when the service cannot say it. */
+    suspend fun check(apiKey: String): CloudLibraryCheck? = null
+
     suspend fun resolvePlayback(
         apiKey: String,
         item: CloudLibraryItem,

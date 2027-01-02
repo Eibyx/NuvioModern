@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.cloudstorage
 
+import com.nuvio.tv.core.cloud.CloudLibraryCheck
 import com.nuvio.tv.core.cloud.CloudLibraryFile
 import com.nuvio.tv.core.cloud.CloudLibraryItem
 import com.nuvio.tv.core.cloud.CloudLibraryPlaybackResult
@@ -148,6 +149,9 @@ class DebridLibraryStreams internal constructor(
         withContext(Dispatchers.Default) { shelves(items, wanted) }
     }
 
+    /** Why the list came out empty: which account it is and what TorBox answered. */
+    internal suspend fun check(): CloudLibraryCheck? = library.check()
+
     /** The source that plays [file] as what is being watched. */
     internal fun streamOf(item: CloudLibraryItem, file: CloudLibraryFile): Stream {
         remember(item, file)
@@ -202,7 +206,11 @@ class DebridLibraryStreams internal constructor(
         remember(item, file)
         val lines = cloudCardLines(match, request, emptyList())
         val details = if (guessed) {
-            lines.details.dropLast(1) + tr("Nombre parecido: revisa que sea este", "Similar name: check that it is this one")
+            lines.details.dropLast(1) + if (request.isSeries && match.release.episode == null) {
+                tr("Sin número de episodio: revisa que sea este", "No episode number: check that it is this one")
+            } else {
+                tr("Nombre parecido: revisa que sea este", "Similar name: check that it is this one")
+            }
         } else {
             lines.details
         }
@@ -294,11 +302,25 @@ class DebridLibraryStreams internal constructor(
                 }
             }
             val exact = CloudMatcher.match(files, request)
-            return exact.ifEmpty { CloudMatcher.match(files, request, similarTitles = true) }
+            return exact
+                .ifEmpty { CloudMatcher.match(files, request, similarTitles = true) }
+                .ifEmpty { wholeInOneVideo(items, files, request) }
                 .take(MAX_RESULTS)
                 .mapNotNull { match ->
                     sources[match.file.id]?.let { LibraryMatch(it.item, it.file, match, guessed = exact.isEmpty()) }
                 }
+        }
+
+        /** `Hanamonogatari.mkv`, alone in its torrent: a short series or an OVA in one video, without any number. */
+        private fun wholeInOneVideo(items: List<CloudLibraryItem>, files: List<CloudFile>, request: CloudMatchRequest): List<CloudMatch> {
+            if (!request.isSeries) return emptyList()
+            val alone = items.mapNotNullTo(HashSet()) { item -> item.playableFiles.singleOrNull()?.let { keyOf(item, it) } }
+            val asOne = request.copy(
+                isSeries = false,
+                aliases = request.aliases.filter { it.seasonHint == null || it.seasonHint == request.season }
+            )
+            return CloudMatcher.match(files.filter { it.id in alone }, asOne)
+                .filter { !it.release.isSpecial || request.season == 0 }
         }
 
         fun shelves(items: List<CloudLibraryItem>, request: CloudMatchRequest?): List<LibraryShelf> {

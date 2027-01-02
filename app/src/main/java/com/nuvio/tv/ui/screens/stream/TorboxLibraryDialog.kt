@@ -28,6 +28,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
+import com.nuvio.tv.core.cloud.CloudLibraryCheck
+import com.nuvio.tv.core.cloud.CloudLibraryItemType
 import com.nuvio.tv.core.cloudstorage.LibraryShelf
 import com.nuvio.tv.core.cloudstorage.cloudFormatBytes
 import com.nuvio.tv.core.util.tr
@@ -50,14 +52,17 @@ internal fun TorboxLibraryDialog(viewModel: StreamScreenViewModel, onPick: (Stre
     var attempt by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<LibraryShelf?>(null) }
     var lastOpen by remember { mutableStateOf<String?>(null) }
+    var check by remember { mutableStateOf<CloudLibraryCheck?>(null) }
     val shelvesState = rememberLazyListState()
 
     LaunchedEffect(attempt) {
         failed = false
         shelves = null
+        check = null
         val read = viewModel.libraryShelves()
         failed = read == null
         shelves = read
+        if (read.isNullOrEmpty()) check = viewModel.libraryCheck()
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -78,8 +83,15 @@ internal fun TorboxLibraryDialog(viewModel: StreamScreenViewModel, onPick: (Stre
                         ?: tr("Elige lo que quieres ver. Arriba está lo que más se parece.", "Choose what to watch. What looks most like it is at the top.")
                 )
                 when {
-                    failed -> Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 18.dp)) {
-                        Note(tr("TorBox no respondió. Prueba otra vez en un momento.", "TorBox did not answer. Try again in a moment."))
+                    failed || all?.isEmpty() == true -> Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 18.dp)) {
+                        Note(
+                            if (failed) {
+                                tr("TorBox no entregó tu lista completa.", "TorBox did not give your whole list.")
+                            } else {
+                                tr("No hay videos listos en la cuenta de TorBox de esta TV.", "There are no videos ready in the TorBox account of this TV.")
+                            }
+                        )
+                        check?.let { Answers(it) }
                         KaiPill(
                             text = tr("Reintentar", "Try again"),
                             icon = Icons.Rounded.Refresh,
@@ -89,13 +101,6 @@ internal fun TorboxLibraryDialog(viewModel: StreamScreenViewModel, onPick: (Stre
                         )
                     }
                     all == null -> Note(tr("Leyendo tu lista", "Reading your list"), Modifier.padding(top = 18.dp))
-                    all.isEmpty() -> Note(
-                        tr(
-                            "Todavía no hay videos listos ahí. Lo que aún se descarga aparece al terminar, y los .zip, .rar y .7z no se pueden reproducir.",
-                            "There are no videos ready there yet. What is still downloading shows up when it ends, and .zip, .rar and .7z files cannot be played."
-                        ),
-                        Modifier.padding(top = 18.dp)
-                    )
                     shelf != null -> {
                         val first = shelf.files.indexOf(shelf.wanted).coerceAtLeast(0)
                         LazyColumn(
@@ -147,6 +152,40 @@ internal fun TorboxLibraryDialog(viewModel: StreamScreenViewModel, onPick: (Stre
             }
         }
     }
+}
+
+/** Which account it is and what each list of TorBox has, to know why nothing is shown. */
+@Composable
+private fun Answers(check: CloudLibraryCheck) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        check.account?.let { Note(tr("Cuenta conectada: $it", "Connected account: $it")) }
+        check.lists.forEach { list ->
+            val name = when (list.type) {
+                CloudLibraryItemType.WebDownload -> tr("Descargas web", "Web downloads")
+                CloudLibraryItemType.Usenet -> "Usenet"
+                else -> "Torrents"
+            }
+            val answer = list.error ?: if (list.total == 0) {
+                tr("nada guardado", "nothing kept")
+            } else {
+                tr("${list.total} guardados, ${list.ready} listos para ver", "${list.total} kept, ${list.ready} ready to watch")
+            }
+            Note("$name: $answer")
+        }
+    }
+    Note(
+        if (check.nothingKept) {
+            tr(
+                "Si en TorBox sí tienes archivos, están en otra cuenta. Conecta esta TV con esa cuenta en Ajustes, Servicios debrid.",
+                "If you do have files in TorBox, they are in another account. Connect this TV to that account in Settings, Debrid services."
+            )
+        } else {
+            tr(
+                "Lo que aún se descarga aparece al terminar, y los .zip, .rar y .7z no se pueden reproducir.",
+                "What is still downloading shows up when it ends, and .zip, .rar and .7z files cannot be played."
+            )
+        }
+    )
 }
 
 @Composable
